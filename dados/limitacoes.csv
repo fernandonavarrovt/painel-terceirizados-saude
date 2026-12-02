@@ -1,6 +1,6 @@
 ﻿limitacao;explicacao
 Dados agregados;A Prefeitura não mandou planilha por trabalhador. Só totais. Por isso não dá para cruzar sexo com idade, sexo com função, idade com unidade etc.
-Totais diferentes;"Total geral 473; soma por faixa etária 472; tabela por função 466. Faltam 1 trabalhador na idade e 7 na tabela de funções, sem explicação."
+Totais diferentes;"Total geral 473; soma por faixa etária 472; tabela por função 466. Falta 1 trabalhador na idade e faltam 7 na tabela de funções, sem explicação."
 Faixa etária final;"O ODSS pediu '65 anos ou mais'; a resposta veio como '65 a 74 anos'. Não se sabe se há trabalhadores com 75 anos ou mais."
 Unidades sem quantidade;A resposta lista 72 unidades, mas não diz quantos trabalhadores estão em cada uma. Um mapa só pode mostrar onde há terceirizados, não quantos.
 Listas de unidades diferentes;"A lista do contrato (pontos eletrônicos, 71 locais) inclui 4 cemitérios, o PNI e um centro clínico que não aparecem na resposta; a resposta cita 9 unidades sem endereço no contrato (5 UBS, Almoxarifado, Hospital Municipal, Residência Terapêutica e UAI)."
@@ -10,4 +10,4 @@ Postos previstos (interpretação);A quantidade do contrato está em 'serviços'
 Valor do contrato não é salário;O valor unitário é o custo mensal de cada posto para o Município (salário, encargos, benefícios, impostos e lucro da empresa). O salário do trabalhador é bem menor e não foi informado.
 Posto vazio não é pagamento indevido;O contrato manda pagar só o serviço efetivamente prestado (item 9.2.37). Postos previstos sem trabalhador indicam que o contrato está sendo usado abaixo do previsto, não que houve pagamento a mais.
 Retrato de um momento;Os números são de outubro de 2026 (resposta de 27/10/2026). Não há série no tempo.
-Dados não fornecidos;Raça/cor, escolaridade, PcD, salários, adicionais, benefícios e distribuição por unidade não vieram. A SMS diz não ter cadastro individual, mas o próprio contrato (item 9.2.36) obriga a empresa a entregar todo mês relatório com nome, cargo e lotação, folha de ponto e contracheques ao fiscal.
+Dados não fornecidos;Raça/cor, escolaridade, PcD, salários, adicionais, benefícios e distribuição por unidade não vieram. A Secretaria Municipal de Saúde diz não ter cadastro individual, mas o próprio contrato (item 9.2.36) obriga a empresa a entregar todo mês relatório com nome, cargo e lotação, folha de ponto e contracheques ao fiscal.

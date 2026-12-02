@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-tema="azul">
+<html lang="pt-BR" data-tema="azul" data-visual="vidro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,10 +20,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="assets/estilo.css">
+  <!-- [3] ?v= e a versao do painel: troque o numero a cada publicacao, para ninguem ver arquivos antigos guardados no navegador -->
+  <link rel="stylesheet" href="assets/estilo.css?v=1.0">
+  <script src="assets/vidro.js?v=1.0" defer></script>
 </head>
 <body>
+<a class="pular-conteudo" href="#numeros">Pular para o conteúdo</a>
 
 <section class="capa" id="capa" aria-label="Capa do painel">
   <div class="capa-fundo" aria-hidden="true">
@@ -40,13 +42,14 @@
     </div>
     <div class="capa-corpo">
       <p class="capa-sobre">Painel de transparência</p>
-      <h1 class="capa-titulo">Quer entender <em>quem são</em>, <em>o que fazem</em> e <em>onde trabalham</em> os trabalhadores terceirizados da saúde no Rio Grande do Norte?</h1>
+      <h1 class="capa-titulo">Quer entender <em>quem são</em>, <em>o que fazem</em> e <em>onde trabalham</em> as pessoas terceirizadas na saúde pública do Rio Grande do Norte?</h1>
       <p class="capa-texto">Dados públicos, obtidos pela Lei de Acesso à Informação e organizados pelo ODSS. Escolha o município e o contrato para começar.</p>
       <div class="capa-escolha">
-        <div class="campo"><span class="campo-rot" id="rot-muni">Município</span><div id="esc-muni"></div></div>
-        <div class="campo"><span class="campo-rot" id="rot-contrato">Contrato</span><div id="esc-contrato"></div></div>
+        <div class="campo"><span class="campo-rot" id="rot-muni"><i aria-hidden="true">1</i>Município</span><div id="esc-muni"></div></div>
+        <div class="campo"><span class="campo-rot" id="rot-contrato"><i aria-hidden="true">2</i>Contrato</span><div id="esc-contrato"></div></div>
         <button type="button" class="botao-entrar" id="botao-entrar">Ver os dados <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
+      <p class="capa-ajuda">Os municípios da pesquisa que ainda não têm dados publicados aparecem em cinza na lista.</p>
       <p class="capa-erro" id="capa-erro" hidden></p>
     </div>
     <p class="capa-rodape">Observatório dos Direitos Sociais do Semiárido (ODSS) · UFERSA</p>
@@ -62,6 +65,7 @@
       <a href="#perfil">Quem são</a>
       <a href="#funcoes">O que fazem</a>
       <a href="#contrato">Contrato</a>
+      <a href="#orcamento">Dinheiro</a>
       <a href="#unidades">Onde trabalham</a>
       <a href="#lacunas">O que falta</a>
       <a href="#metodo">Os dados</a>
@@ -110,11 +114,12 @@
               <span class="palco-dica" id="palco-dica">Role a tela para ver a próxima</span>
               <button type="button" class="nav-passo" id="passo-prox" aria-label="Próxima etapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
+            <button type="button" class="pular-historia" id="pular-historia">Pular esta parte <span aria-hidden="true">↓</span></button>
           </div>
         </div>
       </div>
     </div>
-    <p class="nota">Os dados vieram somados, sem informação por pessoa. Por isso, a cada etapa os pontos se misturam de novo: a cor de uma etapa não continua na seguinte. Assim o gráfico não sugere, por exemplo, quais mulheres são motoristas.</p>
+    <p class="nota" id="nota-pontos">Os dados vieram somados, sem informação por pessoa. Por isso, a cada etapa os pontos se misturam de novo: a cor de uma etapa não continua na seguinte. Assim o gráfico não sugere, por exemplo, quais mulheres são motoristas.</p>
   </section>
 
   <section id="perfil" class="secao">
@@ -126,6 +131,7 @@
       <article class="cartao">
         <h3>Sexo</h3>
         <div id="graf-sexo"></div>
+        <p class="nota" id="nota-sexo"></p>
       </article>
       <article class="cartao">
         <h3>Faixa etária</h3>
@@ -156,31 +162,69 @@
     <div class="secao-cab">
       <h2><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>Contrato x realidade</h2>
       <p>O contrato diz quantos postos de trabalho a empresa pode ocupar. A Prefeitura informou quantas pessoas estão trabalhando. Aqui comparamos os dois.</p>
+      <p class="nota" id="contrato-momento"></p>
     </div>
     <div class="destaque" id="destaque-contrato"></div>
+    <p class="nota nota-postos">Postos por mês = quantidade anual de cada item do contrato dividida por 12. É uma leitura do ODSS, explicada em "Como lemos os dados".</p>
     <p class="nota nota-topo dica-uso">Clique num quadro para ver só esses itens na tabela do contrato.</p>
     <div class="mini-kpis" id="situacoes"></div>
     <article class="cartao">
-      <h3>As vagas do contrato, uma a uma</h3>
-      <p class="nota nota-topo">Cada quadradinho é um posto de trabalho previsto por mês no contrato. Os azuis têm alguém trabalhando; os vazios, não. Passe o mouse (ou toque) para ver a função.</p>
-      <div class="vagas" id="vagas" data-dica-area aria-describedby="legenda-vagas"></div>
+      <h3>As vagas do contrato, função por função</h3>
+      <p class="nota nota-topo">Cada barra tem o tamanho dos postos previstos por mês para a função. A parte azul tem trabalhador informado; a listrada, não.</p>
+      <div class="vagas-lista" id="vagas"></div>
       <div class="legenda" id="legenda-vagas"></div>
-    </article>
-    <article class="cartao">
-      <h3>Postos previstos por mês e trabalhadores informados, por função</h3>
-      <div class="legenda" aria-hidden="true">
-        <span><i class="ponto ponto-1"></i>Postos previstos no contrato</span>
-        <span><i class="ponto ponto-2"></i>Trabalhadores informados</span>
-      </div>
-      <div id="graf-halteres"></div>
       <details class="tabela-det" id="det-contrato">
         <summary>Ver item por item do contrato</summary>
         <div id="filtro-contrato"></div>
         <div id="tab-contrato"></div>
       </details>
     </article>
+    <article class="cartao">
+      <h3>Ocupação por área</h3>
+      <p class="nota nota-topo">Parte dos postos previstos que tem trabalhador informado, em cada área. As áreas com menos ocupação vêm primeiro.</p>
+      <div id="graf-ocupacao"></div>
+      <p class="nota" id="nota-ocupacao"></p>
+    </article>
     <div class="aviso">
-      <strong>Atenção ao ler.</strong> Posto vazio não quer dizer pagamento a mais: o contrato manda pagar só o serviço que foi prestado (item 9.2.37). O valor por posto é o custo mensal para o Município (salário, encargos, benefícios, impostos e lucro da empresa), e não o salário do trabalhador.
+      <strong>Atenção ao ler.</strong> Posto sem trabalhador informado não quer dizer pagamento a mais: o contrato manda pagar só o serviço que foi prestado (item 9.2.37).
+    </div>
+  </section>
+
+  <section id="orcamento" class="secao">
+    <div class="secao-cab">
+      <h2><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg></span>O dinheiro do contrato</h2>
+      <p>Quanto o contrato prevê gastar, com quais funções, e quanto custariam os trabalhadores que a Prefeitura informou. São valores do contrato e estimativas feitas a partir dele, não o que foi pago.</p>
+    </div>
+    <div class="orc-resumo" id="orc-resumo"></div>
+    <p class="nota orc-resumo-nota" id="orc-resumo-nota"></p>
+    <article class="cartao">
+      <h3>Por mês: o previsto e o estimado</h3>
+      <div id="orc-mensal"></div>
+      <p class="nota" id="orc-mensal-nota"></p>
+    </article>
+    <div class="grade-2">
+      <article class="cartao">
+        <h3>Para onde vai o dinheiro</h3>
+        <p class="nota nota-topo">Valor anual previsto para cada função, somando todas as jornadas.</p>
+        <div id="orc-funcoes"></div>
+        <div class="orc-concentra" id="orc-concentra"></div>
+      </article>
+      <article class="cartao">
+        <h3>Quanto custa um posto por mês</h3>
+        <p class="nota nota-topo">Valor mensal de cada posto, do mais barato ao mais caro conforme a jornada.</p>
+        <div id="orc-posto"></div>
+      </article>
+    </div>
+    <article class="cartao">
+      <h3>Quanto custa a noite</h3>
+      <p class="nota nota-topo">A mesma função no mesmo plantão de 12x36: quanto o Município paga pelo posto de dia e de noite.</p>
+      <div id="orc-noite"></div>
+      <p class="nota" id="orc-noite-nota">A diferença deve vir do adicional noturno e dos encargos sobre ele; a planilha de custos do contrato, que não foi enviada, confirmaria. O valor é o que o Município paga à empresa, não o salário.</p>
+    </article>
+    <article class="cartao" id="orc-pagamentos"></article>
+    <div class="aviso">
+      <strong>Como ler estes valores.</strong> O valor do contrato é um teto, não o que foi pago. O valor de cada posto é o que o Município paga à empresa e inclui salário, encargos, benefícios, impostos e lucro; o salário do trabalhador não foi informado.
+      <p class="orc-contas">Neste tipo de contrato a Prefeitura paga um preço por posto, e a empresa não presta contas, ao Município nem ao público, de como divide esse valor por dentro (quanto vai para salário, encargos, despesas e lucro). O que o contrato exige é a entrega mensal ao fiscal da lista de trabalhadores, da folha de ponto e dos contracheques (item 9.2.36), documentos que não foram enviados ao ODSS.</p>
     </div>
   </section>
 
@@ -189,7 +233,6 @@
       <h2><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Onde trabalham</h2>
       <p>Unidades onde a Prefeitura diz haver terceirizados. <strong>Ela não informou quantas pessoas trabalham em cada uma.</strong></p>
     </div>
-    <p class="nota nota-topo dica-uso">Passe o mouse num quadro para destacar no mapa. Clique para mostrar só essas unidades (clique de novo para voltar).</p>
     <div class="mini-kpis" id="tipos-unidade"></div>
     <article class="cartao">
       <div class="filtros">
@@ -200,7 +243,7 @@
           <option value="Urbana">Só zona urbana</option>
           <option value="Rural">Só zona rural</option>
         </select>
-        <label class="check"><input type="checkbox" id="filtro-so-sms" checked> Só as citadas pela Secretaria</label>
+        <label class="check"><input type="checkbox" id="filtro-so-sms" checked> Só as citadas pela Prefeitura</label>
       </div>
       <div class="mapa" id="mapa" role="region" aria-label="Mapa das unidades de saúde"></div>
       <div class="legenda legenda-mapa" id="legenda-mapa">
@@ -246,6 +289,15 @@
         <ul class="downloads" id="downloads"></ul>
       </article>
     </div>
+    <article class="cartao" id="falta-gasto"></article>
+    <article class="cartao como-citar">
+      <h3>Como citar</h3>
+      <p class="nota nota-topo">Versão <b id="versao-painel">1.0</b>, publicada em <span id="data-versao">dezembro de 2026</span>.</p>
+      <p class="nota cit-tipo">Referência de <b>site (documento on-line)</b>, no formato da <b>ABNT NBR 6023:2018</b>.</p>
+      <p class="citacao" id="citacao"></p>
+      <button type="button" class="link" id="copiar-citacao">Copiar a citação</button>
+      <p class="nota">Os dados são públicos, obtidos pela Lei de Acesso à Informação, e podem ser reutilizados citando a fonte: a resposta da Prefeitura e este painel do ODSS/UFERSA.</p>
+    </article>
   </section>
 </main>
 
@@ -261,7 +313,9 @@
 </footer>
 
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="assets/painel.js"></script>
+<script src="assets/pontos-canvas.js?v=1.0"></script>
+<script src="assets/orcamento.js?v=1.0"></script>
+<script src="assets/painel.js?v=1.0"></script>
+<script src="assets/capa-pontos.js?v=1.0"></script>
 </body>
 </html>

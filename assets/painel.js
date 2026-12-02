@@ -10,7 +10,7 @@ const ARQUIVOS = [
 const D = {};
 const raiz = document.documentElement;
 let muni = null;
-let vistaFuncoes = "funcao";
+let vistaFuncoes = "funcao", funcoesJaDesenhadas = false;
 
 /* ---------------- utilidades ---------------- */
 function lerCSV(texto) {
@@ -87,37 +87,25 @@ document.addEventListener("focusout", esconderDica);
 document.addEventListener("scroll", esconderDica, { passive: true });
 
 /* conteudo padronizado das dicas: titulo, numero grande, linhas com a marca do grafico */
+const trab = n => n === 1 ? "trabalhador" : "trabalhadores";
 const dTit = t => `<div class="d-tit">${t}</div>`;
 const dNum = (n, txt) => `<div class="d-num"><b>${n}</b><span>${txt}</span></div>`;
 const dLinha = (marca, rot, val, cor) => `<div class="d-linha"><i class="d-m ${marca}"></i><span>${rot}</span><b class="d-v ${cor}">${val}</b></div>`;
 const dRod = (txt, tipo) => `<div class="d-rod ${tipo}">${txt}</div>`;
 const dExtra = t => `<div class="d-extra">${t}</div>`;
 
-function dicaHalter(l) {
-  const dif = l.prev - l.inf;
-  return dTit(esc(l.f)) +
-    dLinha("anel", "Postos previstos por mês", num(l.prev), "azul") +
-    dLinha("ponto", "Trabalhadores informados", num(l.inf), "coral") +
-    dRod(dif === 0 ? "Igual ao previsto" : dif > 0 ? `${num(dif)} ${dif === 1 ? "posto" : "postos"} sem ninguém` : `${num(-dif)} a mais que o previsto`,
-      dif > 0 ? "falta" : dif < 0 ? "sobra" : "ok");
-}
-function dicaVaga(l) {
-  return dTit(esc(l.f)) +
-    dLinha("q-cheio", "Postos com trabalhador", num(Math.min(l.inf, l.prev)), "azul") +
-    dLinha("q-vazio", "Postos sem ninguém", num(Math.max(0, l.prev - l.inf)), "coral") +
-    (l.inf > l.prev ? dRod(`${num(l.inf - l.prev)} a mais que o previsto`, "sobra") : "") +
-    dExtra(`${num(l.prev)} ${l.prev === 1 ? "posto previsto" : "postos previstos"} por mês no contrato`);
-}
 
 /* ---------------- componentes ---------------- */
-function barrasH(el, linhas, total) {
+function barrasH(el, linhas, total, crescer) {
   const max = Math.max(...linhas.map(l => l.val), 1);
   el.innerHTML = `<div class="barras-h" data-dica-area>${linhas.map(l => `
       <div class="rot">${esc(l.rot)}${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</div>
-      <div class="trilho" tabindex="0" data-dica="${esc(dTit(esc(l.rot)) + dNum(num(l.val), `trabalhadores${total ? ` · ${pct(l.val, total)}` : ""}`) + (l.extra ? dExtra(l.extra) : ""))}">
-        <div class="barra" style="width:${l.val / max * 85}%"></div>
+      <div class="trilho" tabindex="0" data-dica="${esc(dTit(esc(l.rot)) + dNum(num(l.val), `${trab(l.val)}${total ? ` · ${pct(l.val, total)}` : ""}`) + (l.extra ? dExtra(l.extra) : ""))}">
+        <div class="barra" style="width:${crescer ? 0 : l.val / max * 85}%" data-w="${l.val / max * 85}"></div>
         <span class="val">${num(l.val)}</span>
       </div>`).join("")}</div>`;
+  if (crescer) requestAnimationFrame(() => requestAnimationFrame(() =>
+    el.querySelectorAll(".barra[data-w]").forEach((b, i) => { b.style.transitionDelay = `${i * 25}ms`; b.style.width = b.dataset.w + "%"; })));
 }
 function tabela(cols, linhas) {
   return `<div class="tabela-rolagem"><table class="tabela"><thead><tr>${cols.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.t)}</th>`).join("")}</tr></thead>
@@ -129,7 +117,7 @@ function detalhesTabela(cols, linhas) {
 const SELO = {
   "Igual ao previsto": ["ok", "Igual ao previsto"],
   "Abaixo do previsto": ["baixo", "Abaixo do previsto"],
-  "Previsto no contrato, nenhum trabalhador informado": ["zero", "Ninguém informado"],
+  "Previsto no contrato, nenhum trabalhador informado": ["zero", "Sem trabalhador informado"],
   "Acima do previsto": ["acima", "Acima do previsto"],
 };
 const selo = s => { const [c, t] = SELO[s] || ["", s]; return `<span class="selo ${c}">${esc(t)}</span>`; };
@@ -173,8 +161,8 @@ function renderSexo() {
   let acum = 0;
   const arcos = s.map((r, i) => {
     const len = r.trabalhadores / tot * C;
-    const a = `<circle class="arco" r="${R}" cx="95" cy="95" tabindex="0" style="stroke:${cores[i]};--len:${Math.max(0, len - folga).toFixed(2)};--c:${C.toFixed(2)}" stroke-dashoffset="${(-acum).toFixed(2)}"
-      data-dica="${esc(dTit(esc(r.sexo)) + dNum(num(r.trabalhadores), `trabalhadores · ${pct(r.trabalhadores, tot)}`))}"></circle>`;
+    const a = `<circle class="arco" data-i="${i}" r="${R}" cx="95" cy="95" tabindex="0" style="stroke:${cores[i]};--len:${Math.max(0, len - folga).toFixed(2)};--c:${C.toFixed(2)}" stroke-dashoffset="${(-acum).toFixed(2)}"
+      ></circle>`;   /* sem dica flutuante: a legenda ao lado ganha destaque */
     acum += len;
     return a;
   }).join("");
@@ -184,9 +172,20 @@ function renderSexo() {
         <g transform="rotate(-90 95 95)">${arcos}</g>
         <text class="rosca-num" x="95" y="96">${num(tot)}</text><text class="rosca-rot" x="95" y="118">pessoas</text>
       </svg>
-      <ul class="rosca-leg">${s.map((r, i) => `<li><i style="background:${cores[i]}"></i><div><span class="rl-nome">${esc(r.sexo)}</span><b class="rl-pct">${pct(r.trabalhadores, tot)}</b><span class="rl-n">${num(r.trabalhadores)} pessoas</span></div></li>`).join("")}</ul>
+      <ul class="rosca-leg">${s.map((r, i) => `<li data-i="${i}"><i style="background:${cores[i]}"></i><div><span class="rl-nome">${esc(r.sexo)}</span><b class="rl-pct">${pct(r.trabalhadores, tot)}</b><span class="rl-n">${num(r.trabalhadores)} pessoas</span></div></li>`).join("")}</ul>
     </div>
     ${detalhesTabela([{ t: "Sexo", k: "sexo" }, { t: "Trabalhadores", k: "trabalhadores", num: 1 }, { t: "%", f: r => pct(r.trabalhadores, tot), num: 1 }], s)}`;
+  ligarLegenda(document.querySelector("#graf-sexo .rosca-caixa"));
+  document.getElementById("nota-sexo").textContent = `Total usado: ${num(tot)} pessoas.`;   /* [23] */
+}
+/* passar o mouse (ou tocar) num pedaco destaca o item da legenda, e vice-versa */
+function ligarLegenda(caixa) {
+  const marcar = i => {
+    caixa.classList.toggle("destacando", i !== null);
+    caixa.querySelectorAll("[data-i]").forEach(x => x.classList.toggle("ativo", x.dataset.i === i));
+  };
+  caixa.onmouseover = caixa.onfocusin = e => { const x = e.target.closest("[data-i]"); if (x) marcar(x.dataset.i); };
+  caixa.onmouseleave = caixa.onfocusout = () => marcar(null);
 }
 
 /* faixa etaria: colunas com eixo e linhas de grade pontilhadas bem discretas */
@@ -200,8 +199,8 @@ function renderIdade(m) {
     <div class="colunas-area">
       <div class="colunas" data-dica-area>
         <div class="grade-y" aria-hidden="true">${marcas.map(t => `<div class="gy${t === 0 ? " zero" : ""}" style="bottom:${t / topo * 100}%"><span>${num(t)}</span></div>`).join("")}</div>
-        ${f.map(r => `<div class="coluna" tabindex="0" data-dica="${esc(dTit(esc(r.faixa_etaria)) + dNum(num(r.trabalhadores), `trabalhadores · ${pct(r.trabalhadores, tot)}`))}">
-          <span class="val">${num(r.trabalhadores)}</span><div class="barra" style="height:${r.trabalhadores / topo * 100}%"></div></div>`).join("")}
+        ${f.map(r => `<div class="coluna" tabindex="0" >
+          <span class="val">${num(r.trabalhadores)}<small class="val-pct">${pct(r.trabalhadores, tot)}</small></span><div class="barra" style="height:${r.trabalhadores / topo * 100}%"></div></div>`).join("")}
       </div>
       <div class="colunas-rot">${f.map(r => `<span>${esc(r.faixa_etaria.replace(" anos", ""))}</span>`).join("")}</div>
     </div>
@@ -242,13 +241,17 @@ function renderFuncoes(m) {
   } else {
     linhas = agrupar(f, "turno", "trabalhadores").sort((a, b) => b.val - a.val);
   }
-  barrasH(el, linhas, tot);
+  barrasH(el, linhas, tot, funcoesJaDesenhadas);   /* ao trocar de aba, as barras crescem */
+  funcoesJaDesenhadas = true;
   el.insertAdjacentHTML("beforeend", detalhesTabela(
     [{ t: "Área", k: "area" }, { t: "Função", k: "funcao" }, { t: "Regime", k: "regime" }, { t: "Turno", k: "turno" }, { t: "Trabalhadores", k: "trabalhadores", num: 1 }], f));
   const dif = m.total_trabalhadores - tot;
   document.getElementById("nota-funcoes").textContent =
     (vistaFuncoes === "turno" ? "Nas jornadas de 30 e 40 horas a Prefeitura não informou o turno; tratamos como diurno (horário comercial). " : "") +
-    (dif ? `A tabela de funções soma ${num(tot)} pessoas, ${num(dif)} a menos que o total de ${num(m.total_trabalhadores)} informado, sem explicação da Prefeitura.` : "");
+    (dif ? `A tabela de funções soma ${num(tot)} pessoas, ${num(dif)} a menos que o total de ${num(m.total_trabalhadores)} informado, sem explicação da Prefeitura. ` : `Total usado: ${num(tot)} pessoas. `) +
+    /* [20] o que nao da para cruzar, dito onde a pergunta surge */
+    "Os dados vieram somados: não dá para saber a idade, o sexo ou a unidade de quem está em cada função" +
+    (vistaFuncoes === "jornada" || vistaFuncoes === "turno" ? ", nem quem faz plantão noturno." : ".");
 }
 
 function renderContrato() {
@@ -268,7 +271,7 @@ function renderContrato() {
   filtroSit = null;
   const caixa = document.getElementById("situacoes");
   caixa.innerHTML = sit.map(([s, c]) =>
-    `<button type="button" class="mini mini-botao" aria-pressed="false" data-sit="${esc(s)}" style="--cor:${c}"><b>${cont(s)}</b><span>${SELO[s][1].toLowerCase().replace(/^./, x => x.toUpperCase())} (itens do contrato)</span></button>`).join("");
+    `<button type="button" class="mini mini-botao" aria-pressed="false" data-sit="${esc(s)}" style="--cor:${c}"><b>${cont(s)}</b><span>${SELO[s][1].toLowerCase().replace(/^./, x => x.toUpperCase())}</span></button>`).join("");
   caixa.onclick = e => {
     const b = e.target.closest("[data-sit]");
     if (!b) return;
@@ -282,21 +285,63 @@ function renderContrato() {
     a.prev += Number(r.postos_por_mes) || 0; a.inf += Number(r.trabalhadores) || 0; fx.set(r.funcao, a);
   });
   const linhas = [...fx].map(([f, v]) => ({ f, ...v })).sort((a, b) => b.prev - a.prev || b.inf - a.inf);
-  const { passo, topo } = passoBonito(Math.max(...linhas.map(l => Math.max(l.prev, l.inf))));
-  const x = v => v / topo * 100;
-  const grades = [];
-  for (let t = 0; t <= topo; t += passo) grades.push(t);
-  document.getElementById("graf-halteres").innerHTML = `<div class="halteres" data-dica-area>
-    ${linhas.map(l => `<div class="rot">${esc(l.f)}</div>
-      <div class="pista" tabindex="0" data-dica="${esc(dicaHalter(l))}">
-        ${grades.map(t => `<i class="grade" style="left:${x(t)}%"></i>`).join("")}
-        <i class="liga" style="left:${x(Math.min(l.prev, l.inf))}%;width:${x(Math.abs(l.prev - l.inf))}%"></i>
-        <i class="p p1" style="left:${x(l.prev)}%"></i><i class="p p2" style="left:${x(l.inf)}%"></i>
-      </div>`).join("")}
-    <div></div><div class="eixo">${grades.map(t => `<span style="left:${x(t)}%">${num(t)}</span>`).join("")}</div>
-  </div>`;
+  renderOcupacao(linhas);   /* [19] */
+  notaMomento();            /* [24] */
 
   filtrarContrato(null);
+}
+
+/* "expandir para ver todos os cargos": linhas com classe *-menor ficam recolhidas ate o clique */
+function botaoExpandir(n) {
+  return n ? `<button type="button" class="expandir" aria-expanded="false"><span>Expandir para ver todos os cargos (+${n})</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
+}
+function ligarExpandir(caixa) {
+  const b = caixa.querySelector(".expandir");
+  if (!b) return;
+  const rot = b.querySelector("span").textContent;
+  b.onclick = () => {
+    const abrir = !caixa.classList.contains("todos");
+    caixa.classList.toggle("todos", abrir);
+    b.setAttribute("aria-expanded", String(abrir));
+    b.querySelector("span").textContent = abrir ? "Mostrar só os cargos maiores" : rot;
+  };
+}
+
+/* [19] ocupacao por area: parte dos postos previstos com trabalhador informado.
+   Funcoes sem ninguem informado nao vem na tabela de areas da Prefeitura; o painel as classifica. */
+const AREA_DO_PAINEL = {
+  "Bombeiro Hidráulico": "Manutenção", "Carpinteiro": "Manutenção", "Gesseiro": "Manutenção", "Marceneiro": "Manutenção",
+  "Pedreiro": "Manutenção", "Pintor": "Manutenção", "Servente de Pedreiro": "Manutenção", "Soldador": "Manutenção",
+  "Técnico em Refrigeração": "Manutenção", "Cuidador": "Apoio assistencial e regulação", "Jardineiro": "Limpeza e conservação",
+};
+function renderOcupacao(linhas) {
+  const area = Object.fromEntries(doMuni("funcao_regime").map(r => [r.funcao, r.area]));
+  const usadas = new Set();
+  const g = new Map();
+  linhas.forEach(l => {
+    let a = area[l.f];
+    if (!a) { a = AREA_DO_PAINEL[l.f] || "Outras"; usadas.add(l.f); }
+    const x = g.get(a) || { prev: 0, inf: 0 };
+    x.prev += l.prev; x.inf += Math.min(l.inf, l.prev); g.set(a, x);
+  });
+  const lista = [...g].map(([a, v]) => ({ a, ...v, p: v.prev ? v.inf / v.prev : 0 })).sort((x, y) => x.p - y.p);
+  document.getElementById("graf-ocupacao").innerHTML = `<div class="oc-linhas">${lista.map(l => `
+    <div class="vg-rot">${esc(l.a)}</div>
+    <div class="vg-pista oc-pista" tabindex="0" aria-label="${esc(l.a)}: ${num(l.inf)} de ${num(l.prev)} postos com trabalhador informado (${pct(l.inf, l.prev, 0)})">
+      <span class="vg-seg vg-ok${l.inf >= l.prev ? " vg-so" : ""}" style="--w:${(l.p * 100).toFixed(2)}"></span>${l.inf < l.prev ? `<span class="vg-seg vg-falta" style="--w:${((1 - l.p) * 100).toFixed(2)}"></span>` : ""}
+      <span class="vg-val"><b>${pct(l.inf, l.prev, 0)}</b> · ${num(l.inf)} de ${num(l.prev)} postos</span>
+    </div>`).join("")}</div>`;
+  document.getElementById("nota-ocupacao").textContent = usadas.size
+    ? `Funções sem nenhum trabalhador informado não vêm na tabela de áreas da Prefeitura; o painel as classificou: ${[...usadas].map(f => `${f} (${AREA_DO_PAINEL[f] || "Outras"})`).join(", ")}. Trabalhadores acima do previsto numa função não compensam postos vazios de outra.`
+    : "Trabalhadores acima do previsto numa função não compensam postos vazios de outra.";
+}
+
+/* [24] o contrato e de um periodo; os trabalhadores, de um momento */
+function notaMomento() {
+  const m = D.municipios.find(r => r.municipio === muni);
+  const el = document.getElementById("contrato-momento");
+  if (!m || !el) return;
+  el.textContent = `O contrato vale desde ${m.inicio_servicos}; os trabalhadores são os informados na resposta de ${m.data_resposta}. A comparação é um retrato desse momento, não do contrato inteiro.`;
 }
 
 /* tabela item a item, com filtro pela situacao (clique nos quadros acima) */
@@ -353,9 +398,13 @@ function renderUnidades() {
   const selTipo = document.getElementById("filtro-tipo");
   const tipos = [...new Set(u.map(r => r.tipo))].sort();
   selTipo.innerHTML = `<option value="">Todos os tipos</option>` + tipos.map(t => `<option>${esc(t)}</option>`).join("");
+  selectBonito(selTipo);
+  selectBonito(document.getElementById("filtro-zona"));
   filtrarUnidades();
 }
 function filtrarUnidades() {
+  /* os quadros acima do mapa tambem mudam os filtros: o seletor bonito acompanha */
+  ["filtro-tipo", "filtro-zona"].forEach(id => { const s = document.getElementById(id); s._esc?.definir(s.value); });
   const termo = document.getElementById("busca-unidade").value.trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
   const tipo = document.getElementById("filtro-tipo").value;
   const zona = document.getElementById("filtro-zona").value;
@@ -390,28 +439,28 @@ function saibaMaisLacuna(campo, m) {
   const n = m.total_trabalhadores;
   if (/defici/i.test(campo)) {
     const cota = n < 100 ? 0 : n <= 200 ? 2 : n <= 500 ? 3 : n <= 1000 ? 4 : 5;
-    return `<p>Empresas com 100 ou mais empregados têm de reservar de 2% a 5% das vagas para pessoas com deficiência ou reabilitadas pelo INSS (Lei 8.213/1991, art. 93).</p>` +
+    return `<p>Empresas com 100 ou mais empregados têm de <strong>reservar de 2% a 5% das vagas para pessoas com deficiência</strong> ou reabilitadas pelo INSS (Lei 8.213/1991, art. 93).</p>` +
       (cota ? `<p>Só neste contrato são <b>${num(n)} trabalhadores</b>. Se esse fosse o total da empresa, a cota seria de ${cota}%: pelo menos <b>${num(Math.ceil(n * cota / 100))} pessoas</b>.</p>` : "") +
-      `<p>A Lei de Licitações (Lei 14.133/2021, art. 116) obriga a empresa contratada a cumprir essa reserva durante todo o contrato e a comprovar isso sempre que a Prefeitura pedir.</p>`;
+      `<p>A Lei de Licitações (Lei 14.133/2021, art. 116) obriga a empresa contratada a <strong>cumprir essa reserva durante todo o contrato</strong> e a comprovar isso sempre que a Prefeitura pedir.</p>`;
   }
   if (/ra[çc]a/i.test(campo)) {
-    return `<p>Desde 2023, a Lei 14.553 obriga os empregadores a ter, nos registros de trabalho (como a ficha de admissão e a RAIS), um campo para a pessoa declarar a própria raça ou cor.</p>` +
-      `<p>Ou seja, a empresa tem como informar esse dado. Com ele, daria para ver se há desigualdade racial no trabalho terceirizado da saúde.</p>`;
+    return `<p>Desde 2023, a Lei 14.553 obriga os empregadores a ter, nos registros de trabalho (como a ficha de admissão e a RAIS), <strong>um campo para a pessoa declarar a própria raça ou cor</strong>.</p>` +
+      `<p>Ou seja, <strong>a empresa tem como informar esse dado</strong>. Com ele, daria para ver se há desigualdade racial no trabalho terceirizado da saúde.</p>`;
   }
   if (/escolar/i.test(campo)) {
-    return `<p>O grau de instrução faz parte do cadastro de todo empregado no eSocial, o sistema do governo federal onde as empresas registram quem contratam.</p>` +
+    return `<p>O grau de instrução <strong>faz parte do cadastro de todo empregado no eSocial</strong>, o sistema do governo federal onde as empresas registram quem contratam.</p>` +
       `<p>Sem esse dado, não dá para saber se a formação das pessoas corresponde às funções que elas exercem.</p>`;
   }
   if (/lota|unidade/i.test(campo)) {
-    return `<p>O próprio contrato (item 9.2.36) obriga a empresa a entregar todo mês ao fiscal da Prefeitura um relatório com o nome, o cargo e a lotação de cada trabalhador.</p>` +
+    return `<p>O próprio contrato (item 9.2.36) obriga a empresa a entregar todo mês ao fiscal da Prefeitura <strong>um relatório com o nome, o cargo e a lotação de cada trabalhador</strong>.</p>` +
       `<p>Com esse relatório, o mapa poderia mostrar quantas pessoas trabalham em cada unidade.</p>`;
   }
   if (/sal[áa]ri/i.test(campo)) {
-    return `<p>Pelo item 9.2.36 do contrato, a empresa entrega todo mês os contracheques ao fiscal da Prefeitura. Ou seja, essa informação já chega à Prefeitura.</p>` +
+    return `<p>Pelo item 9.2.36 do contrato, a empresa entrega todo mês os contracheques ao fiscal da Prefeitura. Ou seja, <strong>essa informação já chega à Prefeitura</strong>.</p>` +
       `<p>Atenção: o valor por posto que aparece no contrato é o custo total para o Município, e não o salário de quem trabalha.</p>`;
   }
   if (/benef/i.test(campo)) {
-    return `<p>O vale-transporte é um direito previsto em lei (Lei 7.418/1985). Vale-alimentação e plano de saúde costumam vir da convenção coletiva de cada categoria.</p>` +
+    return `<p>O vale-transporte é <strong>um direito previsto em lei</strong> (Lei 7.418/1985). Vale-alimentação e plano de saúde costumam vir da convenção coletiva de cada categoria.</p>` +
       `<p>Saber o que é pago mostraria se esses direitos estão sendo cumpridos.</p>`;
   }
   return "";
@@ -425,16 +474,57 @@ function renderLacunas(m) {
     const mais = saibaMaisLacuna(r.campo, m);
     return `<div class="lacuna${mais ? " tem-mais" : ""}"><div class="lacuna-topo"><div class="icone">${iconeLacuna(r.campo)}</div><span class="selo-falta">não informado</span></div><h4>${esc(r.campo)}</h4><p>${esc(r.disponivel === "Só a lista" ? "Veio só a lista de unidades, sem quantos trabalham em cada uma." : r.detalhe.replace(/^Idem$/, "Não foi fornecido pela Prefeitura."))}</p>` +
       (mais ? `<div class="lacuna-extra" id="lacuna-extra-${i}"><div><div class="lacuna-extra-in">${mais}</div></div></div>
-        <button type="button" class="lacuna-mais" aria-expanded="false" aria-controls="lacuna-extra-${i}"><span>saiba mais</span>${seta}</button>` : "") +
+        <button type="button" class="lacuna-mais" aria-expanded="false" aria-controls="lacuna-extra-${i}"><span>Saiba mais</span>${seta}</button>` : "") +
       `</div>`;
   }).join("");
+  const alternar = (card, abrir) => {
+    const b = card.querySelector(".lacuna-mais");
+    card.classList.toggle("aberta", abrir);
+    b.setAttribute("aria-expanded", String(abrir));
+    b.querySelector("span").textContent = abrir ? "Fechar" : "Saiba mais";
+  };
   caixa.onclick = e => {
     const b = e.target.closest(".lacuna-mais");
     if (!b) return;
-    const aberta = b.closest(".lacuna").classList.toggle("aberta");
-    b.setAttribute("aria-expanded", String(aberta));
-    b.querySelector("span").textContent = aberta ? "fechar" : "saiba mais";
+    const card = b.closest(".lacuna"), abrir = !card.classList.contains("aberta");
+    /* um aberto por vez: abrir um fecha o outro */
+    if (abrir) caixa.querySelectorAll(".lacuna.aberta").forEach(c => alternar(c, false));
+    alternar(card, abrir);
   };
+  igualarLacunas();
+}
+
+/* cartoes de "o que nao foi informado": todos com a altura do maior (fechado).
+   Recalcula quando a largura muda (inclusive quando a secao aparece depois da capa). */
+function igualarLacunas() {
+  const grade = document.getElementById("lista-lacunas");
+  const cards = [...grade.querySelectorAll(".lacuna")];
+  cards.forEach(c => (c.style.minHeight = ""));
+  const colunas = getComputedStyle(grade).gridTemplateColumns.split(" ").length;
+  if (colunas < 2 || !grade.offsetWidth) return;
+  const h = Math.max(...cards.filter(c => !c.classList.contains("aberta")).map(c => c.offsetHeight), 0);
+  if (h) cards.forEach(c => (c.style.minHeight = h + "px"));
+}
+let larguraLacunas = 0;
+if ("ResizeObserver" in window) new ResizeObserver(es => {
+  const w = Math.round(es[0].contentRect.width);
+  if (w !== larguraLacunas) { larguraLacunas = w; igualarLacunas(); }
+}).observe(document.getElementById("lista-lacunas"));
+
+/* filtros do mapa com o mesmo seletor do resto do site.
+   O <select> original continua na pagina (escondido) e guarda o valor. */
+function selectBonito(sel) {
+  if (!sel._esc) {
+    const rot = document.createElement("span");
+    rot.id = sel.id + "-rot"; rot.className = "so-leitor"; rot.textContent = sel.getAttribute("aria-label") || "";
+    const cx = document.createElement("div");
+    cx.id = sel.id + "-esc"; cx.className = "escolha-filtro";
+    sel.after(rot, cx);
+    sel.hidden = true;
+    sel._esc = criarEscolha(cx, { opcoes: [], valor: sel.value, rotuloId: rot.id,
+      aoMudar: v => { sel.value = v; sel.dispatchEvent(new Event("input")); } });
+  }
+  sel._esc.atualizar([...sel.options].map(o => ({ valor: o.value, rotulo: o.textContent })), sel.value);
 }
 
 function renderMetodo() {
@@ -460,6 +550,8 @@ function renderTudo() {
   const m = D.municipios.find(r => r.municipio === muni);
   renderCabecalho(m); renderKPIs(m); renderSexo(); renderIdade(m); renderFuncoes(m);
   renderContrato(); renderVagas(); renderUnidades(); renderLacunas(m); renderMetodo();
+  if (typeof renderOrcamento === "function") renderOrcamento(m);
+  montarCitacao();   /* [25] */   /* secao do dinheiro (assets/orcamento.js) */
   renderPontos(m);
   prepararRevelar();
   ajustarKPIs();
@@ -467,12 +559,221 @@ function renderTudo() {
   sincronizarEscolhas();
 }
 
+/* ---------------- (i): informacoes de apoio escondidas num botao discreto ----------------
+   Passar o mouse mostra; clicar (ou tocar, no celular) fixa aberto; clicar fora ou Esc fecha.
+   As notas continuam com o mesmo id, entao o resto do codigo segue preenchendo o texto delas. */
+const infos = [];
+function criarInfo(notas, host, modo, titulo) {
+  notas = notas.filter(Boolean);
+  if (!notas.length || !host) return;
+  const id = "info-" + (infos.length + 1);
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "info-btn" + (modo === "canto" ? " info-canto" : "");
+  btn.setAttribute("aria-label", "Mais informações sobre estes dados");
+  btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", id);
+  btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.6v5.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.25" fill="currentColor"/></svg>`;
+  const balao = document.createElement("div");
+  balao.className = "info-balao"; balao.id = id; balao.setAttribute("role", "note"); balao.hidden = true;
+  if (titulo) { const h = document.createElement("p"); h.className = "info-titulo"; h.textContent = titulo; balao.appendChild(h); }
+  notas.forEach(n => balao.appendChild(n));
+  document.body.appendChild(balao);
+  if (modo === "canto") { host.classList.add("tem-info"); host.appendChild(btn); }
+  else host.appendChild(btn);
+  const item = { btn, balao, fixo: false, t: 0 };
+  infos.push(item);
+  const posicionar = () => {
+    if (balao.hidden) return;
+    const r = btn.getBoundingClientRect(), w = Math.min(360, innerWidth - 24);
+    balao.style.width = w + "px";
+    let left = modo === "canto" ? r.right - w : r.left - 24;
+    left = Math.max(12, Math.min(left, innerWidth - w - 12));
+    const h = balao.offsetHeight;
+    let top = r.bottom + 8;
+    if (top + h > innerHeight - 8 && r.top - h - 8 > 8) top = r.top - h - 8;
+    balao.style.left = left + "px"; balao.style.top = top + "px";
+  };
+  item.abrir = fixo => {
+    clearTimeout(item.t);
+    infos.forEach(o => { if (o !== item && o.fixo) o.fechar(); });
+    if (fixo) item.fixo = true;
+    balao.hidden = false; btn.setAttribute("aria-expanded", "true"); btn.classList.add("aberto");
+    posicionar();
+    requestAnimationFrame(() => balao.classList.add("visivel"));
+  };
+  item.fechar = () => {
+    clearTimeout(item.t);
+    item.fixo = false;
+    balao.classList.remove("visivel"); btn.setAttribute("aria-expanded", "false"); btn.classList.remove("aberto");
+    balao.hidden = true;
+  };
+  item.posicionar = posicionar;
+  const fecharLogo = () => { if (!item.fixo) { clearTimeout(item.t); item.t = setTimeout(item.fechar, 180); } };
+  btn.addEventListener("click", e => { e.stopPropagation(); item.fixo ? item.fechar() : item.abrir(true); });
+  btn.addEventListener("pointerenter", e => { if (e.pointerType === "mouse" && balao.hidden) item.abrir(false); });
+  btn.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") fecharLogo(); });
+  balao.addEventListener("pointerenter", () => clearTimeout(item.t));
+  balao.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") fecharLogo(); });
+  balao.addEventListener("click", e => e.stopPropagation());
+}
+document.addEventListener("click", () => infos.forEach(o => { if (!o.balao.hidden) o.fechar(); }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") infos.forEach(o => { if (!o.balao.hidden) { o.fechar(); o.btn.focus(); } }); });
+addEventListener("scroll", () => infos.forEach(o => o.posicionar()), { passive: true });
+addEventListener("resize", () => infos.forEach(o => o.posicionar()));
+(function montarInfos() {
+  const $ = s => document.querySelector(s);
+  const cartaoDe = s => $(s)?.closest(".cartao");
+  criarInfo([$("#nota-pontos")], $(".palco-cab p"), "linha", "Por que as cores se misturam");
+  criarInfo([$("#nota-sexo")], cartaoDe("#graf-sexo"), "canto", "Base do gráfico");
+  criarInfo([$("#nota-idade")], cartaoDe("#graf-idade"), "canto", "Base do gráfico");
+  criarInfo([$("#nota-funcoes")], cartaoDe("#graf-funcoes"), "canto", "Base e limites");
+  criarInfo([$("#contrato-momento"), $(".nota-postos")], $("#contrato .secao-cab p"), "linha", "Período e leitura dos postos");
+  criarInfo([$("#nota-ocupacao")], cartaoDe("#graf-ocupacao"), "canto", "Como as áreas foram montadas");
+  criarInfo([$("#orc-resumo-nota")], $("#orcamento .secao-cab p"), "linha", "Como o custo foi estimado");
+  criarInfo([$("#orc-mensal-nota")], cartaoDe("#orc-mensal"), "canto", "Item 46");
+  criarInfo([$("#orc-noite-nota")], cartaoDe("#orc-noite"), "canto", "Por que a noite custa mais");
+  criarInfo([$("#nota-mapa")], cartaoDe("#mapa"), "canto", "Sobre as posições");
+  /* 4. prestacao de contas: dentro do aviso "Como ler estes valores" */
+  criarInfo([$(".orc-contas")], $("#orcamento .aviso"), "canto", "Prestação de contas");
+})();
+
+/* ---------------- [13] pular a historia dos pontos ---------------- */
+document.getElementById("pular-historia")?.addEventListener("click", () => {
+  marcarNavegacao(2200);
+  document.getElementById("perfil").scrollIntoView({ behavior: reduzirMovimento ? "auto" : "smooth", block: "start" });
+});
+
+/* ---------------- [14] menu mostra a secao em que a pessoa esta ---------------- */
+(function () {
+  const menu = document.querySelector(".menu");
+  if (!menu) return;
+  const links = [...menu.querySelectorAll('a[href^="#"]')];
+  let atual = null, pedido = 0;
+  const marcar = () => {
+    pedido = 0;
+    const linha = innerHeight * 0.35;
+    let escolhido = null;
+    links.forEach(a => {
+      const s = document.getElementById(a.getAttribute("href").slice(1));
+      if (s && s.offsetHeight && s.getBoundingClientRect().top <= linha) escolhido = a;
+    });
+    if (escolhido === atual) return;
+    atual?.removeAttribute("aria-current");
+    atual?.classList.remove("atual");
+    atual = escolhido;
+    if (!atual) return;
+    atual.setAttribute("aria-current", "location");
+    atual.classList.add("atual");
+    /* no celular o menu rola de lado: deixa a secao atual a vista */
+    const r = atual.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    if (r.left < m.left || r.right > m.right) menu.scrollTo({ left: menu.scrollLeft + r.left - m.left - 24, behavior: "smooth" });
+  };
+  addEventListener("scroll", () => { if (!pedido) pedido = requestAnimationFrame(marcar); }, { passive: true });
+  addEventListener("resize", () => { if (!pedido) pedido = requestAnimationFrame(marcar); });
+})();
+
+/* ---------------- [15] copiar o link de cada secao ---------------- */
+function avisoRapido(txt) {
+  let a = document.getElementById("aviso-rapido");
+  if (!a) { a = document.createElement("div"); a.id = "aviso-rapido"; a.setAttribute("role", "status"); document.body.appendChild(a); }
+  a.textContent = txt;
+  a.classList.add("mostra");
+  clearTimeout(a._t);
+  a._t = setTimeout(() => a.classList.remove("mostra"), 1800);
+}
+async function copiarTexto(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (err) {}
+    ta.remove();
+    return ok;
+  }
+}
+const ICO_LINK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2"/></svg>`;
+document.querySelectorAll("section.secao[id] .secao-cab h2").forEach(h => {
+  const id = h.closest("section").id, nome = h.textContent.trim();
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "copiar-link";
+  b.setAttribute("aria-label", `Copiar o link da seção ${nome}`); b.title = "Copiar o link desta seção";
+  b.innerHTML = ICO_LINK;
+  b.addEventListener("click", async () => {
+    const url = location.origin + location.pathname + location.search + "#" + id;
+    avisoRapido((await copiarTexto(url)) ? "Link da seção copiado" : "Não foi possível copiar o link");
+  });
+  h.appendChild(b);
+});
+
+/* ---------------- [16] abas pelo teclado (setas, Home e End) ---------------- */
+document.querySelectorAll(".abas").forEach(abas => abas.addEventListener("keydown", e => {
+  const bs = [...abas.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1 }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  const alvo = bs[(k + bs.length) % bs.length];
+  alvo.focus(); alvo.click();
+}));
+
+/* ---------------- [25] como citar ---------------- */
+function montarCitacao() {
+  const el = document.getElementById("citacao");
+  if (!el) return;
+  const m = D.municipios?.find(r => r.municipio === muni);
+  const hoje = new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }).replace(/ de /g, " ");
+  const local = m ? `${m.municipio}/${m.uf}` : "Rio Grande do Norte";
+  el.textContent = `OBSERVATÓRIO DOS DIREITOS SOCIAIS DO SEMIÁRIDO (ODSS). Painel dos terceirizados da saúde: ${local}. Versão ${document.getElementById("versao-painel")?.textContent || "1.0"}. Mossoró: UFERSA, 2026. Disponível em: https://painel-terceirizados.netlify.app/. Acesso em: ${hoje}.`;
+}
+document.getElementById("copiar-citacao")?.addEventListener("click", async () => {
+  avisoRapido((await copiarTexto(document.getElementById("citacao").textContent)) ? "Citação copiada" : "Não foi possível copiar");
+});
+
 /* ---------------- inicio ---------------- */
 document.querySelectorAll(".abas button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".abas button").forEach(x => x.setAttribute("aria-selected", x === b));
   vistaFuncoes = b.dataset.vista;
   renderFuncoes(D.municipios.find(r => r.municipio === muni));
 }));
+/* segurar e arrastar entre as abas (celular e mouse): a lente acompanha o dedo e escolhe ao soltar */
+document.querySelectorAll(".abas").forEach(abas => {
+  let id = null, x0 = 0, alvo = null, arrastou = false;
+  const botoes = () => [...abas.querySelectorAll("button")];
+  const maisPerto = (x, y) => botoes().reduce((m, b) => {
+    const r = b.getBoundingClientRect(), d = Math.hypot(x - (r.left + r.width / 2), (y - (r.top + r.height / 2)) * 2);
+    return !m || d < m.d ? { b, d } : m;
+  }, null).b;
+  const mover = b => {
+    const l = abas.querySelector(".lente");
+    if (l) { l.style.width = b.offsetWidth + "px"; l.style.height = b.offsetHeight + "px"; l.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
+    botoes().forEach(x => x.classList.toggle("sob-dedo", x === b));
+  };
+  abas.addEventListener("pointerdown", e => {
+    if (!e.target.closest("button") || (e.pointerType === "mouse" && e.button)) return;
+    id = e.pointerId; x0 = e.clientX; alvo = null; arrastou = false;
+  });
+  abas.addEventListener("pointermove", e => {
+    if (e.pointerId !== id) return;
+    if (!arrastou) { if (Math.abs(e.clientX - x0) < 8) return; arrastou = true; abas.classList.add("arrastando"); try { abas.setPointerCapture(id); } catch (err) {} }
+    const b = maisPerto(e.clientX, e.clientY);
+    if (b !== alvo) {
+      alvo = b; mover(b);
+      /* o grafico de baixo ja acompanha a aba sob o dedo, antes de soltar */
+      if (b.getAttribute("aria-selected") !== "true") b.click();
+    }
+  });
+  const soltar = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (!arrastou) return;
+    abas.classList.remove("arrastando");
+    botoes().forEach(x => x.classList.remove("sob-dedo"));
+    if (alvo && alvo.getAttribute("aria-selected") !== "true") alvo.click();
+  };
+  abas.addEventListener("pointerup", soltar);
+  abas.addEventListener("pointercancel", soltar);
+});
 ["busca-unidade", "filtro-tipo", "filtro-zona", "filtro-so-sms"].forEach(id =>
   document.getElementById(id).addEventListener("input", filtrarUnidades));
 
@@ -544,14 +845,15 @@ function etapasPontos(m) {
 }
 
 function layoutPontos(grupos, W, s) {
-  const rotH = 22, gap = 18;
+  if (grupos.length >= 3 && W >= 300) return layoutDuas(grupos, W, s);
+  const rotH = 20, gap = 12;
   const cols = Math.max(10, Math.floor(W / s));
   const pos = [], rots = [], seps = [];
   let y = 0;
   grupos.forEach((g, gi) => {
     rots.push({ y: y + 14, g });
     y += rotH;
-    for (let k = 0; k < g.n; k++) pos.push({ x: (k % cols) * s + s / 2, y: y + Math.floor(k / cols) * s + s / 2, cor: g.cor });
+    for (let k = 0; k < g.n; k++) pos.push({ x: (k % cols) * s + s / 2, y: y + Math.floor(k / cols) * s + s / 2, cor: g.cor, g: gi });
     y += Math.ceil(g.n / cols) * s;
     if (gi < grupos.length - 1) seps.push(y + gap / 2);
     y += gap;
@@ -559,6 +861,31 @@ function layoutPontos(grupos, W, s) {
   const fim = y - gap + 8;
   const fecho = grupos.length > 1 ? fim : null;
   return { pos, rots, seps, fecho, total: grupos.reduce((a, g) => a + g.n, 0), h: fecho === null ? fim : fim + 26, s };
+}
+/* muitos grupos: duas colunas lado a lado, na ordem de leitura (a primeira fica com metade dos pontos) */
+function layoutDuas(grupos, W, s) {
+  const vao = W < 520 ? 16 : 28, cw = Math.floor((W - vao) / 2);
+  const total = grupos.reduce((a, g) => a + g.n, 0);
+  let acum = 0, corte = grupos.length - 1;
+  for (let i = 0; i < grupos.length - 1; i++) { acum += grupos[i].n; if (acum >= total / 2) { corte = i + 1; break; } }
+  const cols = [grupos.slice(0, corte), grupos.slice(corte)];
+  const rotH = 20, gap = 12, nc = Math.max(6, Math.floor(cw / s));
+  const pos = [], rots = [], seps = [];
+  let h = 0;
+  cols.forEach((gs, ci) => {
+    const x0 = ci * (cw + vao);
+    let y = 0;
+    gs.forEach((g, gi) => {
+      rots.push({ y: y + 14, g, x: x0 });
+      y += rotH;
+      for (let k = 0; k < g.n; k++) pos.push({ x: x0 + (k % nc) * s + s / 2, y: y + Math.floor(k / nc) * s + s / 2, cor: g.cor, g: (ci ? corte : 0) + gi });
+      y += Math.ceil(g.n / nc) * s;
+      if (gi < gs.length - 1) seps.push({ y: y + gap / 2, x1: x0, x2: x0 + cw });
+      y += gap;
+    });
+    h = Math.max(h, y - gap + 8);
+  });
+  return { pos, rots, seps, fecho: h, total, h: h + 26, s, cw };
 }
 
 function renderPontos(m) {
@@ -570,10 +897,24 @@ function renderPontos(m) {
     `<div class="passo${i === 0 ? " ativo" : ""}" data-passo="${i}" aria-hidden="${i !== 0}"><div class="passo-cartao"><span class="passo-num">${i + 1} de ${n}</span><p>${e.texto}</p></div></div>`).join("");
   document.getElementById("progresso").innerHTML = pontosEtapas.map((e, i) =>
     `<button type="button" class="seg${i === 0 ? " feito" : ""}" data-ir="${i}" aria-label="Ir para a etapa ${i + 1} de ${n}"><span></span></button>`).join("");
-  svg.innerHTML = `<g class="rotulos"></g>` + Array.from({ length: m.total_trabalhadores }, () => `<circle class="pt" cx="0" cy="0" r="3"></circle>`).join("");
+  /* os pontos sao desenhados num canvas (assets/pontos-canvas.js); o SVG fica so com os rotulos */
+  svg.innerHTML = `<g class="rotulos"></g>`;
+  PontosCanvas.iniciar(svg.parentElement, svg, m.total_trabalhadores);
   configurarHistoria();
   desenharPontos(true);
   ativarPasso(0, true);
+}
+
+/* rotulo de cada grupo; em coluna estreita encurta o nome (o nome inteiro fica no title) */
+function rotuloPonto(r, L, dy) {
+  const estreito = L.cw && L.cw < 240;
+  const numTxt = `${num(r.g.n)}${L.rots.length > 1 && !estreito ? ` (${pct(r.g.n, L.total)})` : ""}`;
+  let nome = r.g.rot;
+  if (L.cw) {
+    const cabe = Math.floor(L.cw / 6.9) - numTxt.length - 1;
+    if (nome.length > cabe) nome = nome.slice(0, Math.max(4, cabe - 1)).trimEnd() + "…";
+  }
+  return `<text x="${r.x || 0}" y="${r.y + dy}"${estreito ? ' class="r-estreito"' : ""}><title>${esc(r.g.rot)}: ${num(r.g.n)}</title><tspan class="r-nome">${esc(nome)}</tspan><tspan class="r-num" dx="6">${numTxt}</tspan></text>`;
 }
 
 function desenharPontos(semAnim) {
@@ -594,25 +935,17 @@ function desenharPontos(semAnim) {
   svg.setAttribute("width", W);
   svg.setAttribute("height", H);
   svg.style.height = H + "px";
-  const pts = svg.querySelectorAll(".pt"), n = pts.length;
   const dy = Math.round((H - L.h) / 2); /* cada etapa fica centralizada no quadro */
-  const raio = Math.min(L.s * 0.38, 9);
-  pts.forEach((c, i) => {
-    const p = L.pos[i];
-    if (semAnim) c.style.transition = "none";
-    c.setAttribute("r", raio.toFixed(2));
-    c.style.r = raio.toFixed(2) + "px";
-    c.style.transitionDelay = semAnim ? "0ms" : `${Math.round(i / n * 450)}ms`;
-    if (p) { c.style.transform = `translate(${p.x}px, ${p.y + dy}px)`; c.style.fill = p.cor; c.style.opacity = 1; }
-    else c.style.opacity = 0;
-  });
-  if (semAnim) { svg.getBoundingClientRect(); pts.forEach(c => { c.style.transition = ""; }); }
+  const raio = Math.min(L.s * 0.42, 10);
+  PontosCanvas.alvos({ W, H, s: L.s, raio, semAnim, pos: L.pos.map(p => ({ x: p.x, y: p.y + dy, cor: p.cor, g: p.g })) });
   const g = svg.querySelector(".rotulos");
   g.classList.remove("mostra");
   /* linhas entre os grupos e um fecho com o total: deixam claro onde cada grupo termina */
   g.innerHTML = L.rots.map(r =>
-    `<text x="0" y="${r.y + dy}"><tspan class="r-nome">${esc(r.g.rot)}</tspan><tspan class="r-num" dx="8">${num(r.g.n)}${L.rots.length > 1 ? ` (${pct(r.g.n, L.total)})` : ""}</tspan></text>`).join("") +
-    L.seps.map(y => `<line class="sep" x1="0" x2="${W}" y1="${y + dy}" y2="${y + dy}"></line>`).join("") +
+    rotuloPonto(r, L, dy)).join("") +
+    L.seps.map(sp => typeof sp === "number"
+      ? `<line class="sep" x1="0" x2="${W}" y1="${sp + dy}" y2="${sp + dy}"></line>`
+      : `<line class="sep" x1="${sp.x1}" x2="${sp.x2}" y1="${sp.y + dy}" y2="${sp.y + dy}"></line>`).join("") +
     (L.fecho !== null ? `<line class="fecho" x1="0" x2="${W}" y1="${L.fecho + dy}" y2="${L.fecho + dy}"></line><text class="r-total" x="${W}" y="${L.fecho + dy + 18}" text-anchor="end">Total: ${num(L.total)} pessoas</text>` : "");
   requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("mostra")));
   svg.setAttribute("aria-label", "Gráfico de pontos, cada ponto é um trabalhador. " + L.rots.map(r => `${r.g.rot}: ${r.g.n}`).join("; "));
@@ -620,7 +953,7 @@ function desenharPontos(semAnim) {
 
 /* ---------- passo a passo: cada movimento de rolagem avanca uma etapa ---------- */
 const hist = { passo: 480 };
-let travado = false, tTrava = 0, ultimoWheel = 0, navegando = false, tNav = 0;
+let travado = false, tTrava = 0, ultimoWheel = 0, ultimoPx = 0, navegando = false, tNav = 0;
 let passoAnimAte = 0, yAnterior = scrollY, toqueY = null, toqueDentro = false;
 
 function alturaTela() { return document.documentElement.clientHeight || innerHeight; }
@@ -681,7 +1014,7 @@ function irParaPasso(k) {
   if (!pontosEtapas.length) return;
   k = Math.max(0, Math.min(pontosEtapas.length - 1, k));
   const { ini } = limitesHistoria();
-  passoAnimAte = performance.now() + 850;
+  passoAnimAte = performance.now() + 420;
   window.scrollTo({ top: Math.round(ini + k * hist.passo), behavior: reduzirMovimento ? "instant" : "smooth" });
   ativarPasso(k);
 }
@@ -701,10 +1034,14 @@ addEventListener("wheel", e => {
   const y = scrollY, { ini, fim } = limitesHistoria(), dentro = y >= ini - 3 && y <= fim + 3;
   if (travado) {
     /* espera o gesto terminar (o touchpad continua mandando movimento por inercia) */
-    if (agora - ultimoWheel > 200 && agora - tTrava > 500) travado = false;
-    else { ultimoWheel = agora; if (dentro) e.preventDefault(); return; }
+    /* um gesto novo libera: pausa curta, um novo impulso no touchpad, ou a rodinha girando sem parar */
+    const solta = (agora - ultimoWheel > 90 && agora - tTrava > 200) ||
+      (agora - tTrava > 340 && Math.abs(px) > ultimoPx * 1.6 && Math.abs(px) > 12) ||
+      (agora - tTrava > 380 && Math.abs(px) >= 50);
+    if (solta) travado = false;
+    else { ultimoWheel = agora; ultimoPx = Math.abs(px); if (dentro) e.preventDefault(); return; }
   }
-  ultimoWheel = agora;
+  ultimoWheel = agora; ultimoPx = Math.abs(px);
   const n = pontosEtapas.length;
   let alvo = null;
   if (!dentro) {
@@ -801,40 +1138,43 @@ function renderVagas() {
     a.prev += Number(r.postos_por_mes) || 0; a.inf += Number(r.trabalhadores) || 0; fx.set(r.funcao, a);
   });
   const lista = [...fx].map(([f, v]) => ({ f, ...v })).sort((a, b) => b.prev - a.prev || b.inf - a.inf);
-  let html = "", cheios = 0, vazios = 0, extras = 0;
-  lista.forEach((l, fi) => {
-    const dica = esc(dicaVaga(l));
-    const n = Math.max(l.prev, l.inf);
-    for (let k = 0; k < n; k++) {
-      const cheio = k < l.inf, extra = k >= l.prev;
-      if (cheio) cheios++; else vazios++;
-      if (extra) extras++;
-      html += `<i class="q${cheio ? " cheio" : ""}${extra ? " extra" : ""}" data-f="${fi}" style="--i:${cheio ? cheios : 0}" data-dica="${dica}"></i>`;
-    }
-  });
-  const el = document.getElementById("vagas");
-  el.innerHTML = html;
-  el.setAttribute("role", "img");
-  el.setAttribute("aria-label", `${num(cheios + vazios)} quadrados: ${num(cheios)} postos com trabalhador e ${num(vazios)} sem ninguém`);
+  renderVagasLista(lista);
+}
+
+/* m7: cada funcao vira uma barra do tamanho dos postos previstos: a parte azul tem trabalhador
+   informado, a listrada nao. Tudo escrito ao lado, sem precisar de mouse. */
+function renderVagasLista(lista) {
+  const prev = lista.reduce((a, l) => a + l.prev, 0);
+  const cheios = lista.reduce((a, l) => a + Math.min(l.inf, l.prev), 0);
+  const vazios = prev - cheios, extras = lista.reduce((a, l) => a + Math.max(0, l.inf - l.prev), 0);
+  const maxP = Math.max(...lista.map(l => Math.max(l.prev, l.inf)), 1);
+  const larg = v => `--w:${(v / maxP * 100).toFixed(2)}`;   /* a largura final vem do CSS (mais larga no celular) */
+  const el = document.getElementById("vagas"), card = el.closest(".cartao");
+  card.querySelector("h3").textContent = "As vagas do contrato, função por função";
+  card.querySelector(".nota-topo").textContent = "Cada barra tem o tamanho dos postos previstos por mês para a função. A parte azul tem trabalhador informado; a listrada, não.";
+  el.className = "vagas-lista";
+  el.removeAttribute("role"); el.removeAttribute("aria-label");
+  el.innerHTML = `
+    <div class="vg-total" role="img" aria-label="${num(cheios)} de ${num(prev)} postos com trabalhador informado; ${num(vazios)} sem">
+      <span class="vg-cheio" style="width:${cheios / prev * 100}%"><b>${num(cheios)}</b><small>com trabalhador informado</small></span>
+      <span class="vg-vazio" style="width:${vazios / prev * 100}%"><b>${num(vazios)}</b><small>sem trabalhador informado</small></span>
+    </div>
+    <div class="vg-linhas">${lista.map(l => {
+      const ok = Math.min(l.inf, l.prev), falta = Math.max(0, l.prev - l.inf), extra = Math.max(0, l.inf - l.prev);
+      const menor = l.prev <= 2 ? " vg-menor" : "";   /* cargos com ate 2 postos: recolhidos */
+      return `
+      <div class="vg-rot${menor}">${esc(l.f)}</div>
+      <div class="vg-pista${menor}" tabindex="0" aria-label="${esc(l.f)}: ${num(l.inf)} trabalhadores informados para ${num(l.prev)} postos previstos">
+        <span class="vg-seg vg-ok${falta || extra ? "" : " vg-so"}" style="${larg(ok)}"></span>${falta ? `<span class="vg-seg vg-falta" style="${larg(falta)}"></span>` : ""}${extra ? `<span class="vg-seg vg-extra" style="${larg(extra)}"></span>` : ""}
+        <span class="vg-val"><b>${num(l.inf)}</b> de ${num(l.prev)}${falta ? ` · <em>${num(falta)} sem trabalhador informado</em>` : ""}${extra ? ` · <i>${num(extra)} acima</i>` : ""}</span>
+      </div>`;
+    }).join("")}
+    </div>` + botaoExpandir(lista.filter(l => l.prev <= 2).length);
+  ligarExpandir(el);
   document.getElementById("legenda-vagas").innerHTML =
-    `<span><i class="q cheio demo"></i>Posto com trabalhador: <b>${num(cheios)}</b></span>` +
-    `<span><i class="q demo"></i>Posto previsto sem ninguém: <b>${num(vazios)}</b></span>` +
-    (extras ? `<span><i class="q cheio extra demo"></i>Acima do previsto: <b>${num(extras)}</b></span>` : "");
-  const grupos = {};
-  el.querySelectorAll(".q").forEach(q => (grupos[q.dataset.f] ||= []).push(q));
-  let ativo = null;
-  el.onmouseover = e => {
-    const q = e.target.closest(".q");
-    if (!q || q.dataset.f === ativo) return;
-    if (ativo !== null) grupos[ativo].forEach(x => x.classList.remove("ativa"));
-    ativo = q.dataset.f;
-    grupos[ativo].forEach(x => x.classList.add("ativa"));
-    el.classList.add("focando");
-  };
-  el.onmouseleave = () => {
-    if (ativo !== null) grupos[ativo].forEach(x => x.classList.remove("ativa"));
-    ativo = null; el.classList.remove("focando");
-  };
+    `<span><i class="quadradinho" style="background:var(--azul)"></i><b>${num(cheios)}</b>&nbsp;postos com trabalhador informado</span>` +
+    `<span><i class="quadradinho vg-q-falta"></i><b>${num(vazios)}</b>&nbsp;postos previstos sem trabalhador informado</span>` +
+    (extras ? `<span><i class="quadradinho vg-q-extra"></i>Trabalhador acima do previsto</span>` : "");
 }
 
 /* =====================================================================
@@ -849,6 +1189,7 @@ const PRECISAO = {
   localidade: "Posição aproximada: a localidade rural.",
 };
 let mapa = null, camadaPontos = null;
+const temMouse = matchMedia("(hover: hover)").matches;
 const marcadores = new Map();
 
 /* as cores dos pontos vem do CSS, para acompanhar o modo claro ou escuro */
@@ -861,10 +1202,35 @@ function estiloTipo(t) {
   return { fillColor: fundo, color: cor("--azul"), weight: 3 };
 }
 
+/* [8] carregar o Leaflet sob demanda */
+let leafletPedido = false, leafletFalhou = false, listaMapaPendente = null, vigiaMapa = null;
+const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min";
+function carregarLeaflet() {
+  if (leafletPedido) return;
+  leafletPedido = true;
+  const css = document.createElement("link");
+  css.rel = "stylesheet"; css.href = LEAFLET + ".css";
+  document.head.appendChild(css);
+  const s = document.createElement("script");
+  s.src = LEAFLET + ".js";
+  s.onload = () => { if (listaMapaPendente) atualizarMapa(listaMapaPendente); };
+  s.onerror = () => { leafletFalhou = true; if (listaMapaPendente) atualizarMapa(listaMapaPendente); };
+  document.head.appendChild(s);
+}
+function esperarMapa() {
+  if (leafletPedido || vigiaMapa) return;
+  if (!("IntersectionObserver" in window)) return carregarLeaflet();
+  vigiaMapa = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { vigiaMapa.disconnect(); carregarLeaflet(); } }, { rootMargin: "900px 0px" });
+  vigiaMapa.observe(document.getElementById("mapa"));
+}
+
 function atualizarMapa(lista) {
   const el = document.getElementById("mapa");
   if (!window.L) {
-    el.innerHTML = `<p class="nota mapa-erro">O mapa não pôde ser carregado (sem internet?). A lista abaixo traz todas as unidades.</p>`;
+    /* [8] a biblioteca do mapa so e baixada quando a pessoa chega perto de "Onde trabalham" */
+    listaMapaPendente = lista;
+    if (leafletFalhou) el.innerHTML = `<p class="nota mapa-erro">O mapa não pôde ser carregado (sem internet?). A lista abaixo traz todas as unidades.</p>`;
+    else esperarMapa();
     return;
   }
   if (!mapa) {
@@ -874,6 +1240,14 @@ function atualizarMapa(lista) {
       maxZoom: 19,
     }).addTo(mapa);
     camadaPontos = L.layerGroup().addTo(mapa);
+    /* no celular nao ha "passar por cima": ao arrastar o mapa com o dedo, a unidade
+       que para mais perto do centro do mapa mostra o nome sozinha */
+    if (!temMouse) mapa.on("dragend", () => {
+      const c = mapa.latLngToContainerPoint(mapa.getCenter());
+      let perto = null, dist = 48;
+      camadaPontos.eachLayer(mk => { const d = mapa.latLngToContainerPoint(mk.getLatLng()).distanceTo(c); if (d < dist) { dist = d; perto = mk; } });
+      if (perto) perto.openPopup();
+    });
     mapa.on("focus", () => mapa.scrollWheelZoom.enable());
     mapa.on("blur", () => mapa.scrollWheelZoom.disable());
   }
@@ -890,6 +1264,8 @@ function atualizarMapa(lista) {
       (temQtd ? `<br><b>${num(r.trabalhadores_por_unidade)}</b> trabalhadores terceirizados` : "") +
       `<br><small>${PRECISAO[r.precisao] || ""}</small>`);
     mk.tipo = r.tipo; mk.dados = r; mk.fo = temQtd ? 0.75 : 1;
+    /* no computador, basta passar o mouse por cima da unidade */
+    if (temMouse) mk.on("mouseover", () => mk.openPopup());
     camadaPontos.addLayer(mk);
     marcadores.set(r.unidade, mk);
   });
@@ -898,7 +1274,7 @@ function atualizarMapa(lista) {
   document.getElementById("nota-mapa").innerHTML =
     `${comPos.length} de ${lista.length} locais aparecem no mapa. As posições são aproximadas, calculadas a partir do endereço que está no contrato; clique num ponto para ver a precisão.` +
     (temQtd ? "" : " <b>Todos os pontos têm o mesmo tamanho</b> porque a Prefeitura não informou quantos trabalhadores há em cada unidade. Quando esse número chegar, o mapa passa a mostrar onde há mais gente.") +
-    (sem.length ? ` Sem localização: ${sem.map(r => esc(r.unidade)).join(", ")}.` : "");
+    (sem.length ? `<details class="sem-local"><summary>Ver os ${num(sem.length)} locais sem localização no mapa</summary>${sem.map(r => esc(r.unidade)).join("; ")}.</details>` : "");
 }
 
 function focarNoMapa(nome) {
@@ -921,10 +1297,10 @@ function prepararRevelar() {
   obsRevelar ||= new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     e.target.classList.add("visivel");
-    if (e.target.matches(".kpi, .destaque")) contar(e.target);
+    if (e.target.matches(".kpi, .destaque, .orc-num")) contar(e.target);
     obsRevelar.unobserve(e.target);
   }), { threshold: 0, rootMargin: "0px 0px -8% 0px" });
-  document.querySelectorAll(".secao-cab, .cartao, .kpi, .mini, .lacuna, .destaque, .aviso").forEach(el => {
+  document.querySelectorAll(".secao-cab, .cartao, .kpi, .mini, .lacuna, .destaque, .aviso, .orc-num").forEach(el => {
     if (el.classList.contains("revelar")) return;
     el.classList.add("revelar");
     obsRevelar.observe(el);
@@ -932,7 +1308,7 @@ function prepararRevelar() {
 }
 
 function contar(raiz) {
-  const el = raiz.querySelector(".kpi-valor, .destaque-num");
+  const el = raiz.querySelector(".kpi-valor, .destaque-num, b");
   if (!el) return;
   const tn = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.textContent));
   if (!tn) return;
@@ -969,11 +1345,35 @@ function contar(raiz) {
     try { localStorage.setItem("modo", modo); } catch (e) {}
     ajustar();
   };
+  /* troca com circulo: o modo novo (cores e elementos) aparece dentro de um circulo que cresce
+     a partir do botao. O navegador "fotografa" a pagina para isso, e foto sobre foto derruba a
+     aba; por isso a regra e rigida: UMA transicao por vez, e nenhuma e interrompida.
+     Clique a menos de 0,9 s do anterior nem tenta animar: a tela toda troca de uma vez.
+     Clique depois disso (e sem circulo rodando) ganha o circulo. */
+  let soltar = 0, transicao = null, ultimoClique = -1e9;
+  const liberar = () => { clearTimeout(soltar); soltar = setTimeout(() => raiz.classList.remove("trocando-modo"), 60); };
   botoes.forEach(b => b.addEventListener("click", () => {
     const novo = raiz.dataset.modo === "escuro" ? "claro" : "escuro";
-    /* troca suave: a pagina inteira se funde de um modo para o outro, de uma vez so */
-    if (document.startViewTransition && !reduzirMovimento) document.startViewTransition(() => aplicar(novo));
-    else aplicar(novo);
+    raiz.classList.add("trocando-modo");     /* nada anima a propria cor: a pagina muda de uma vez */
+    clearTimeout(soltar);
+    const agora = performance.now(), seguido = agora - ultimoClique < 900;
+    ultimoClique = agora;
+    if (seguido || transicao || !document.startViewTransition || reduzirMovimento) {
+      aplicar(novo);
+      if (!transicao) liberar();             /* com transicao rodando, quem libera e ela */
+      return;
+    }
+    const ignorar = () => {};
+    const t = document.startViewTransition(() => aplicar(novo));
+    transicao = t;
+    t.ready.catch(ignorar); t.updateCallbackDone.catch(ignorar);
+    t.finished.catch(ignorar).finally(() => { if (transicao === t) transicao = null; liberar(); });
+    t.ready.then(() => {
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      raiz.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+        { duration: 640, easing: "cubic-bezier(.45, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+    }, ignorar);
   }));
   /* durante a fusao o navegador cobre a pagina com uma "foto" e os cliques caem nela;
      se o clique cair em cima do botao, repassa para o botao (cliques rapidos nao se perdem) */

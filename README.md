@@ -21,6 +21,14 @@ Primeiro município: **Mossoró/RN**. Fonte: processo SEI 06.000984/2026-35, res
 
 Para incluir outro município, acrescente linhas nos CSVs com o nome dele na coluna `municipio` (e uma linha em `municipios.csv`).
 
+## Pagamentos (quando houver)
+
+O arquivo `dados/pagamentos.csv` começa só com o cabeçalho (`municipio;mes;valor_pago_rs;fonte`). Preencha uma linha por mês (`mes` no formato `2025-12`, valor com vírgula) e a seção "O dinheiro do contrato" passa a mostrar o gráfico do que foi pago de fato.
+
+## Ao publicar uma nova versão
+
+No `index.html`, troque o número em `?v=1.0` (aparece nos arquivos CSS e JS) e o número da versão em "Como citar". Assim quem já visitou o site recebe os arquivos novos.
+
 ## Capa e escolha do município
 
 - O site abre numa capa, onde a pessoa escolhe o município e o contrato.
