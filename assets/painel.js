@@ -86,6 +86,32 @@ document.addEventListener("focusin", e => {
 document.addEventListener("focusout", esconderDica);
 document.addEventListener("scroll", esconderDica, { passive: true });
 
+/* o4: o que no computador aparece com o mouse em cima, no celular aparece tocando na barra,
+   no numero ou no nome dela. Tocar fora, tocar de novo no mesmo item ou arrastar a tela fecha. */
+const ITEM_GRAF = ".trilho, .vg-pista, .orc-pista, .orc-trilho, .orc-mes, .coluna";
+let itemTocado = null;
+const o4 = () => document.documentElement.classList.contains("o4");
+function fecharTocado() {
+  esconderDica();
+  if (itemTocado && document.activeElement === itemTocado) itemTocado.blur();
+  itemTocado = null;
+}
+document.addEventListener("click", e => {
+  if (!o4()) return;
+  let alvo = e.target.closest(ITEM_GRAF);
+  if (!alvo) {   /* o nome da linha abre o mesmo que a barra ao lado */
+    const irmao = e.target.closest(".rot, .vg-rot")?.nextElementSibling;
+    if (irmao && irmao.matches(ITEM_GRAF)) alvo = irmao;
+  }
+  if (!alvo || alvo === itemTocado) { if (itemTocado || !dica.hidden) fecharTocado(); return; }
+  itemTocado = alvo;
+  alvo.focus({ preventScroll: true });
+  if (alvo.dataset.dica) { const r = alvo.getBoundingClientRect(); mostrarDica(alvo.dataset.dica, r.left + r.width / 2, r.bottom); }
+});
+const fecharAoRolar = () => { if (o4() && (itemTocado || !dica.hidden)) fecharTocado(); };
+addEventListener("touchmove", fecharAoRolar, { passive: true });
+addEventListener("scroll", fecharAoRolar, { passive: true });
+
 /* conteudo padronizado das dicas: titulo, numero grande, linhas com a marca do grafico */
 const trab = n => n === 1 ? "trabalhador" : "trabalhadores";
 const dTit = t => `<div class="d-tit">${t}</div>`;
@@ -724,7 +750,7 @@ function montarCitacao() {
   const m = D.municipios?.find(r => r.municipio === muni);
   const hoje = new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }).replace(/ de /g, " ");
   const local = m ? `${m.municipio}/${m.uf}` : "Rio Grande do Norte";
-  el.textContent = `OBSERVATÓRIO DOS DIREITOS SOCIAIS DO SEMIÁRIDO (ODSS). Painel dos terceirizados da saúde: ${local}. Versão ${document.getElementById("versao-painel")?.textContent || "1.0"}. Mossoró: UFERSA, 2026. Disponível em: https://painel-terceirizados.netlify.app/. Acesso em: ${hoje}.`;
+  el.textContent = `OBSERVATÓRIO DOS DIREITOS SOCIAIS DO SEMIÁRIDO (ODSS). Painel da transparência: terceirizados da saúde, ${local}. Versão ${document.getElementById("versao-painel")?.textContent || "1.0.1"}. Mossoró: UFERSA, 2026. Disponível em: https://painel-terceirizados.netlify.app/. Acesso em: ${hoje}.`;
 }
 document.getElementById("copiar-citacao")?.addEventListener("click", async () => {
   avisoRapido((await copiarTexto(document.getElementById("citacao").textContent)) ? "Citação copiada" : "Não foi possível copiar");
@@ -774,6 +800,40 @@ document.querySelectorAll(".abas").forEach(abas => {
   abas.addEventListener("pointerup", soltar);
   abas.addEventListener("pointercancel", soltar);
 });
+/* o2: grupos de botoes no celular. Se todos cabem numa linha, ficam numa linha; se nao,
+   o menor numero de linhas com a mesma quantidade em cada uma (4 viram 2 + 2, nunca 3 + 1),
+   todos da mesma largura, ocupando o espaco inteiro. */
+const GRUPOS_EQUILIBRADOS = ".abas, .trocas";
+let largEquilibrio = 0;
+function equilibrarGrupos() {
+  const lig = document.documentElement.classList.contains("o2") && matchMedia("(max-width: 640px)").matches;
+  document.querySelectorAll(GRUPOS_EQUILIBRADOS).forEach(g => {
+    g.classList.remove("equilibrado"); g.style.removeProperty("--cols");
+    if (!lig || !g.offsetParent) return;
+    const itens = [...g.children].filter(k => !k.classList.contains("lente") && k.offsetWidth);
+    if (itens.length < 2) return;
+    const maior = Math.max(...itens.map(k => k.getBoundingClientRect().width));   /* largura natural, ainda sem a grade */
+    g.style.setProperty("--cols", 1); g.classList.add("equilibrado");
+    const cs = getComputedStyle(g), gap = parseFloat(cs.columnGap) || 0;
+    const livre = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const cabem = Math.max(1, Math.min(itens.length, Math.floor((livre + gap) / (maior + gap))));
+    const linhas = Math.ceil(itens.length / cabem);
+    g.style.setProperty("--cols", Math.ceil(itens.length / linhas));
+  });
+  /* a lente das abas acompanha a nova posicao do botao escolhido */
+  document.querySelectorAll(".abas").forEach(a => {
+    const l = a.querySelector(".lente"), b = a.querySelector('[aria-selected="true"]');
+    if (l && b && b.offsetWidth) { l.style.width = b.offsetWidth + "px"; l.style.height = b.offsetHeight + "px"; l.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
+  });
+}
+addEventListener("resize", () => { if (innerWidth !== largEquilibrio) { largEquilibrio = innerWidth; equilibrarGrupos(); } });
+document.fonts?.ready.then(equilibrarGrupos);
+if ("IntersectionObserver" in window) {
+  const ioEq = new IntersectionObserver(ents => { if (ents.some(en => en.isIntersecting)) equilibrarGrupos(); });
+  document.querySelectorAll(GRUPOS_EQUILIBRADOS).forEach(g => ioEq.observe(g));
+}
+window.equilibrarGrupos = equilibrarGrupos;   /* a previa do celular chama ao ligar e desligar o2 */
+
 ["busca-unidade", "filtro-tipo", "filtro-zona", "filtro-so-sms"].forEach(id =>
   document.getElementById(id).addEventListener("input", filtrarUnidades));
 
@@ -783,6 +843,9 @@ Promise.all([
   /* lista dos municipios pesquisados: se faltar, a capa mostra so os que tem dados */
   fetch("dados/municipios_pesquisados.csv").then(r => r.ok ? r.text() : "municipio\n").catch(() => "municipio\n")
     .then(t => { D.municipios_pesquisados = lerCSV(t); }),
+  /* n5: todos os municipios do RN (os sem dados aparecem depois, separados) */
+  fetch("dados/municipios_rn.csv").then(r => r.ok ? r.text() : "municipio\n").catch(() => "municipio\n")
+    .then(t => { D.municipios_rn = lerCSV(t); }),
 ])
   .then(() => {
     const pedido = new URLSearchParams(location.search).get("municipio");
@@ -1166,7 +1229,7 @@ function renderVagasLista(lista) {
       <div class="vg-rot${menor}">${esc(l.f)}</div>
       <div class="vg-pista${menor}" tabindex="0" aria-label="${esc(l.f)}: ${num(l.inf)} trabalhadores informados para ${num(l.prev)} postos previstos">
         <span class="vg-seg vg-ok${falta || extra ? "" : " vg-so"}" style="${larg(ok)}"></span>${falta ? `<span class="vg-seg vg-falta" style="${larg(falta)}"></span>` : ""}${extra ? `<span class="vg-seg vg-extra" style="${larg(extra)}"></span>` : ""}
-        <span class="vg-val"><b>${num(l.inf)}</b> de ${num(l.prev)}${falta ? ` · <em>${num(falta)} sem trabalhador informado</em>` : ""}${extra ? ` · <i>${num(extra)} acima</i>` : ""}</span>
+        <span class="vg-val"><b>${num(l.inf)}</b> de ${num(l.prev)}${falta ? ` · <em>${num(falta)}<span class="vg-txt">&nbsp;sem trabalhador informado</span></em>` : ""}${extra ? ` · <i>${num(extra)} acima</i>` : ""}</span>
       </div>`;
     }).join("")}
     </div>` + botaoExpandir(lista.filter(l => l.prev <= 2).length);
@@ -1337,7 +1400,7 @@ function contar(raiz) {
     const escuro = raiz.dataset.modo === "escuro";
     const txt = escuro ? "Ativar modo claro" : "Ativar modo escuro";
     botoes.forEach(b => { b.setAttribute("aria-label", txt); b.title = txt; });
-    if (meta) meta.content = escuro ? "#15223A" : "#FFFFFF";
+    if (meta) meta.content = escuro ? "#111112" : "#FFFFFF";
     destacarNoMapa(null);
   };
   const aplicar = modo => {
@@ -1352,12 +1415,34 @@ function contar(raiz) {
      Clique depois disso (e sem circulo rodando) ganha o circulo. */
   let soltar = 0, transicao = null, ultimoClique = -1e9;
   const liberar = () => { clearTimeout(soltar); soltar = setTimeout(() => raiz.classList.remove("trocando-modo"), 60); };
+  /* n8: clique seguido (ou com o circulo ainda rodando) nao troca "seco", o que parecia uma piscada.
+     Mas tambem NAO abre outra transicao: cada uma "fotografa" a pagina, e fotos em sequencia
+     derrubam a aba. Em vez disso: encerra o circulo (sem foto nova), troca o modo e cobre a
+     tela por um instante com a cor de fundo de antes, que se desfaz em 0,24 s. */
+  let veu = null;
+  const trocarSuave = novo => {
+    const fundoAntes = getComputedStyle(document.body).backgroundColor;
+    if (transicao) transicao.skipTransition();
+    aplicar(novo);
+    if (!veu) {
+      veu = document.createElement("div");
+      veu.setAttribute("aria-hidden", "true");
+      veu.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;opacity:0";
+      document.body.appendChild(veu);
+    }
+    veu.style.background = fundoAntes;
+    veu.getAnimations().forEach(x => x.cancel());
+    veu.animate([{ opacity: .85 }, { opacity: 0 }], { duration: 240, easing: "ease-out" });
+    liberar();
+  };
   botoes.forEach(b => b.addEventListener("click", () => {
     const novo = raiz.dataset.modo === "escuro" ? "claro" : "escuro";
     raiz.classList.add("trocando-modo");     /* nada anima a propria cor: a pagina muda de uma vez */
     clearTimeout(soltar);
-    const agora = performance.now(), seguido = agora - ultimoClique < 900;
+    /* n1: clique seguido vale ate 0,5 s (antes 0,9 s) */
+    const agora = performance.now(), seguido = agora - ultimoClique < (raiz.classList.contains("n1") ? 500 : 900);
     ultimoClique = agora;
+    if (raiz.classList.contains("n8") && (seguido || transicao) && !reduzirMovimento) { trocarSuave(novo); return; }
     if (seguido || transicao || !document.startViewTransition || reduzirMovimento) {
       aplicar(novo);
       if (!transicao) liberar();             /* com transicao rodando, quem libera e ela */
@@ -1371,8 +1456,12 @@ function contar(raiz) {
     t.ready.then(() => {
       const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      raiz.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
-        { duration: 640, easing: "cubic-bezier(.45, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+      /* nc: o circulo nasce do tamanho do botao, comeca devagar e acelera ate cobrir a tela
+         (0,42 s; a aceleracao da o destaque). Sem nc: o movimento de antes. */
+      const nc = raiz.classList.contains("nc"), r0 = nc ? Math.max(r.width, r.height) / 2 : 0;
+      raiz.animate({ clipPath: [`circle(${r0}px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+        { duration: nc ? 420 : (raiz.classList.contains("n1") ? 768 : 640),   /* nc: 0,42 s, escolhido no editor de curva */
+          easing: nc ? "cubic-bezier(.4, 0, .7, .5)" : "cubic-bezier(.45, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
     }, ignorar);
   }));
   /* durante a fusao o navegador cobre a pagina com uma "foto" e os cliques caem nela;
@@ -1444,8 +1533,16 @@ const AVISO_MUNI = "Os municípios em cinza ainda não têm dados publicados.";
 let renderizado = null;
 const escolhas = {};
 
+const ordenar = l => l.sort((a, b) => a.localeCompare(b, "pt-BR"));
 function opcoesMunicipio() {
   const comDados = new Set(D.municipios.map(m => m.municipio));
+  if (raiz.classList.contains("n5") && (D.municipios_rn || []).length) {
+    /* primeiro os que tem dados, em ordem alfabetica; depois, separados, todos os outros do RN */
+    const sem = ordenar((D.municipios_rn || []).map(r => r.municipio).filter(n => n && !comDados.has(n)));
+    return [...ordenar([...comDados]).map(nome => ({ valor: nome, rotulo: nome })),
+      { separador: "Municípios ainda sem dados" },
+      ...sem.map(nome => ({ valor: nome, rotulo: nome, desabilitado: true }))];
+  }
   const todos = [...new Set([...(D.municipios_pesquisados || []).map(r => r.municipio).filter(Boolean), ...comDados])]
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   return todos.map(nome => ({ valor: nome, rotulo: nome, desabilitado: !comDados.has(nome) }));
@@ -1468,10 +1565,11 @@ function iniciarEscolhas() {
     if (!naCapa()) { history.replaceState(null, "", urlPainel()); renderTudo(); renderizado = muni; }
   };
   const oc = opcoesContrato();
-  escolhas.muniCapa = criarEscolha(document.getElementById("esc-muni"), { opcoes: opcoesMunicipio(), valor: muni, rotuloId: "rot-muni", aviso: AVISO_MUNI, aoMudar: aoMudarMuni });
-  escolhas.contratoCapa = criarEscolha(document.getElementById("esc-contrato"), { opcoes: oc, valor: oc[0]?.valor, rotuloId: "rot-contrato" });
-  escolhas.muniPainel = criarEscolha(document.getElementById("troca-muni"), { compacto: true, textoBotao: "Mudar de município", opcoes: opcoesMunicipio(), valor: muni, aviso: AVISO_MUNI, aoMudar: aoMudarMuni });
-  escolhas.contratoPainel = criarEscolha(document.getElementById("troca-contrato"), { compacto: true, textoBotao: "Ver outro contrato", opcoes: oc, valor: oc[0]?.valor });
+  const n5 = raiz.classList.contains("n5"), avisoMuni = n5 ? null : AVISO_MUNI;
+  escolhas.muniCapa = criarEscolha(document.getElementById("esc-muni"), { opcoes: opcoesMunicipio(), valor: muni, paraCima: true, rotuloId: "rot-muni", aviso: avisoMuni, busca: n5, aoMudar: aoMudarMuni });
+  escolhas.contratoCapa = criarEscolha(document.getElementById("esc-contrato"), { paraCima: true, opcoes: oc, valor: oc[0]?.valor, rotuloId: "rot-contrato" });
+  escolhas.muniPainel = criarEscolha(document.getElementById("troca-muni"), { paraCima: true, compacto: true, textoBotao: "Mudar de município", opcoes: opcoesMunicipio(), valor: muni, aviso: avisoMuni, busca: n5, aoMudar: aoMudarMuni });
+  escolhas.contratoPainel = criarEscolha(document.getElementById("troca-contrato"), { paraCima: true, compacto: true, textoBotao: "Ver outro contrato", opcoes: oc, valor: oc[0]?.valor });
   document.getElementById("botao-entrar").onclick = () => mostrarPainel(true);
 }
 function sincronizarEscolhas() {
@@ -1489,6 +1587,7 @@ function mostrarPainel(empurrar) {
   yAnterior = 0;
   if (renderizado !== muni) { renderTudo(); renderizado = muni; }
   else aoRedimensionar();
+  requestAnimationFrame(() => window.equilibrarGrupos?.());
 }
 function mostrarCapa() {
   raiz.classList.add("na-capa");
@@ -1510,6 +1609,7 @@ document.querySelector(".topo .marca")?.addEventListener("click", e => {
 /* ---------- lista de escolha (substitui o <select> para poder mostrar
    opcoes em cinza com aviso e ter a seta bem alinhada) ---------- */
 let escolhaAberta = null;
+const semAcento = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 function criarEscolha(caixa, cfg) {
   let opcoes = cfg.opcoes || [], valor = cfg.valor, foco = -1;
   const id = caixa.id;
@@ -1517,8 +1617,11 @@ function criarEscolha(caixa, cfg) {
   if (cfg.compacto) caixa.classList.add("compacta");
   caixa.innerHTML = `<button type="button" class="escolha-botao" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-lista"${cfg.rotuloId ? ` aria-labelledby="${cfg.rotuloId} ${id}-txt"` : ""}>` +
     `<span class="escolha-txt" id="${id}-txt"></span><svg class="escolha-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` +
-    `<div class="escolha-lista" id="${id}-lista" role="listbox" tabindex="-1" hidden></div>`;
+    `<div class="escolha-lista" id="${id}-caixa" hidden><div class="escolha-rol" id="${id}-lista" role="listbox" tabindex="-1"><div class="escolha-ops"></div></div>` +
+    (cfg.busca ? `<label class="escolha-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="text" id="${id}-busca" placeholder="Digite o nome do município" autocomplete="off" spellcheck="false" aria-controls="${id}-lista" aria-label="Buscar município"></label>` : "") +
+    `</div>`;
   const botao = caixa.querySelector(".escolha-botao"), lista = caixa.querySelector(".escolha-lista"), txt = caixa.querySelector(".escolha-txt");
+  const rol = lista.querySelector(".escolha-rol"), ops = lista.querySelector(".escolha-ops"), busca = lista.querySelector("input");
   /* a lista fica direto no <body>: assim as animacoes da capa e do topo nao a deslocam nem a cortam */
   document.body.appendChild(lista);
   const OK = `<svg class="op-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
@@ -1526,41 +1629,85 @@ function criarEscolha(caixa, cfg) {
   const montar = () => {
     const sel = opcoes.find(o => o.valor === valor);
     txt.textContent = cfg.textoBotao || (sel ? sel.rotulo : "Nenhum disponível");
-    lista.innerHTML = opcoes.map((o, i) =>
-      `<div class="escolha-op" role="option" id="${id}-op${i}" data-i="${i}" aria-selected="${o.valor === valor}"${o.desabilitado ? ' aria-disabled="true"' : ""}>` +
+    ops.innerHTML = opcoes.map((o, i) => o.separador
+      ? `<div class="escolha-sep" role="presentation">${esc(o.separador)}</div>`
+      : `<div class="escolha-op" role="option" id="${id}-op${i}" data-i="${i}" aria-selected="${o.valor === valor}"${o.desabilitado ? ' aria-disabled="true"' : ""}>` +
       `<span class="op-txt"><span class="op-nome">${esc(o.rotulo)}</span>${o.desc ? `<span class="op-desc">${esc(o.desc)}</span>` : ""}</span>` +
       (o.desabilitado ? `<span class="op-tag">sem dados</span>` : OK) + `</div>`).join("") +
+      (cfg.busca ? `<p class="escolha-nada" hidden>Nenhum município com esse nome.</p>` : "") +
       (cfg.aviso && opcoes.some(o => o.desabilitado) ? `<p class="escolha-aviso">${esc(cfg.aviso)}</p>` : "");
     botao.disabled = !opcoes.length;
   };
-  const habilitados = () => opcoes.map((o, i) => (o.desabilitado ? -1 : i)).filter(i => i >= 0);
+  const visivel = i => { const el = document.getElementById(`${id}-op${i}`); return el && !el.hidden; };
+  const habilitados = () => opcoes.map((o, i) => (o.desabilitado || o.separador || !visivel(i) ? -1 : i)).filter(i => i >= 0);
   const marcarFoco = i => {
     foco = i;
-    lista.querySelectorAll(".escolha-op").forEach(el => el.classList.toggle("foco", +el.dataset.i === i));
-    if (i < 0) return;
-    lista.setAttribute("aria-activedescendant", `${id}-op${i}`);
+    ops.querySelectorAll(".escolha-op").forEach(el => el.classList.toggle("foco", +el.dataset.i === i));
+    if (i < 0 || i === undefined) { rol.removeAttribute("aria-activedescendant"); return; }
+    rol.setAttribute("aria-activedescendant", `${id}-op${i}`);
     /* rola so dentro da lista (nao a pagina) para a opcao ficar visivel */
     const el = document.getElementById(`${id}-op${i}`);
-    if (el && el.offsetTop < lista.scrollTop) lista.scrollTop = el.offsetTop - 6;
-    else if (el && el.offsetTop + el.offsetHeight > lista.scrollTop + lista.clientHeight) lista.scrollTop = el.offsetTop + el.offsetHeight - lista.clientHeight + 6;
+    if (el && el.offsetTop < rol.scrollTop) rol.scrollTop = el.offsetTop - 6;
+    else if (el && el.offsetTop + el.offsetHeight > rol.scrollTop + rol.clientHeight) rol.scrollTop = el.offsetTop + el.offsetHeight - rol.clientHeight + 6;
   };
+  /* bordas que somem quando ha mais lista para aquele lado (no lugar da barra de rolagem) */
+  const bordas = () => {
+    lista.classList.toggle("tem-acima", rol.scrollTop > 2);
+    lista.classList.toggle("tem-abaixo", rol.scrollTop + rol.clientHeight < rol.scrollHeight - 2);
+  };
+  rol.addEventListener("scroll", bordas, { passive: true });
   const posicionar = () => {
     const r = botao.getBoundingClientRect();
     lista.style.minWidth = Math.max(r.width, 230) + "px";
-    const h = lista.offsetHeight, w = lista.offsetWidth;
-    let top = r.bottom + 6;
-    if (top + h > innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+    lista.style.maxHeight = "";
+    const paraCima = cfg.paraCima && raiz.classList.contains("n5");   /* n5: municipio e contrato abrem para cima */
+    const cima = r.top - 14, baixo = innerHeight - r.bottom - 14;
+    let h = lista.offsetHeight;
+    const w = lista.offsetWidth;
+    let emCima = paraCima ? (h <= cima || cima >= Math.min(baixo, 260)) : (h > baixo && r.top - h - 6 > 8);
+    if (paraCima && h > (emCima ? cima : baixo)) { lista.style.maxHeight = Math.max(160, emCima ? cima : baixo) + "px"; h = lista.offsetHeight; }
+    lista.classList.toggle("abre-cima", emCima);
     lista.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
-    lista.style.top = top + "px";
+    lista.style.top = (emCima ? r.top - h - 6 : r.bottom + 6) + "px";
+  };
+  const filtrar = () => {
+    const q = semAcento(busca.value.trim());
+    let algum = false, algumSem = false;
+    opcoes.forEach((o, i) => {
+      if (o.separador) return;
+      const el = document.getElementById(`${id}-op${i}`), ok = !q || semAcento(o.rotulo).includes(q);
+      el.hidden = !ok;
+      if (ok) { algum = true; if (o.desabilitado) algumSem = true; }
+    });
+    const sep = ops.querySelector(".escolha-sep");
+    if (sep) sep.hidden = !algumSem;
+    ops.querySelector(".escolha-nada").hidden = algum;
+    rol.scrollTop = 0;
+    const hab = habilitados();
+    marcarFoco(hab.length ? hab[0] : -1);
+    bordas();
+  };
+  /* scroll peek: a lista sobe um pouco e volta, mostrando que da para rolar */
+  const espiar = () => {
+    if (!raiz.classList.contains("n6") || rol.scrollHeight <= rol.clientHeight + 4 || reduzirMovimento) return;
+    ops.classList.remove("peek-animar");
+    void ops.offsetWidth;   /* reinicia a animacao se abrir de novo */
+    ops.classList.add("peek-animar");
   };
   const abrir = () => {
     if (escolhaAberta && escolhaAberta !== api) escolhaAberta.fechar();
+    if (busca && busca.value) { busca.value = ""; filtrar(); }
     lista.hidden = false;
     botao.setAttribute("aria-expanded", "true");
     posicionar();
+    rol.scrollTop = 0;
     const atual = opcoes.findIndex(o => o.valor === valor);
     marcarFoco(atual >= 0 && !opcoes[atual].desabilitado ? atual : (habilitados()[0] ?? -1));
-    lista.focus({ preventScroll: true });
+    bordas();
+    espiar();
+    /* com busca: o cursor ja vai para o campo (no celular nao, para o teclado nao cobrir a lista) */
+    if (busca && !matchMedia("(pointer: coarse)").matches) busca.focus({ preventScroll: true });
+    else rol.focus({ preventScroll: true });
     escolhaAberta = api;
   };
   const fechar = devolver => {
@@ -1572,9 +1719,9 @@ function criarEscolha(caixa, cfg) {
   };
   const escolher = i => {
     const o = opcoes[i];
-    if (!o) return;
-    if (o.desabilitado) { /* chama atencao para o aviso */
-      const av = lista.querySelector(".escolha-aviso");
+    if (!o || o.separador) return;
+    if (o.desabilitado) { /* chama atencao para o aviso (ou para o separador) */
+      const av = lista.querySelector(".escolha-aviso, .escolha-sep");
       if (av) { av.classList.remove("pulsa"); void av.offsetWidth; av.classList.add("pulsa"); }
       return;
     }
@@ -1584,30 +1731,37 @@ function criarEscolha(caixa, cfg) {
     fechar(true);
     if (mudou && cfg.aoMudar) cfg.aoMudar(valor);
   };
-  botao.addEventListener("click", () => (lista.hidden ? abrir() : fechar()));
-  botao.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); abrir(); } });
-  lista.addEventListener("click", e => { const op = e.target.closest(".escolha-op"); if (op) escolher(+op.dataset.i); });
-  lista.addEventListener("keydown", e => {
+  const teclas = e => {
     const hab = habilitados(), p = hab.indexOf(foco);
     if (e.key === "ArrowDown") { e.preventDefault(); marcarFoco(hab[Math.min(hab.length - 1, p + 1)]); }
     else if (e.key === "ArrowUp") { e.preventDefault(); marcarFoco(hab[Math.max(0, p - 1)]); }
-    else if (e.key === "Home") { e.preventDefault(); marcarFoco(hab[0]); }
-    else if (e.key === "End") { e.preventDefault(); marcarFoco(hab[hab.length - 1]); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); escolher(foco); }
+    else if (e.key === "Home" && e.target !== busca) { e.preventDefault(); marcarFoco(hab[0]); }
+    else if (e.key === "End" && e.target !== busca) { e.preventDefault(); marcarFoco(hab[hab.length - 1]); }
+    else if (e.key === "Enter" || (e.key === " " && e.target !== busca)) { e.preventDefault(); escolher(foco); }
     else if (e.key === "Escape") { e.preventDefault(); fechar(true); }
     else if (e.key === "Tab") fechar();
-  });
+    else if (busca && e.target !== busca && e.key.length === 1 && !e.ctrlKey && !e.metaKey) busca.focus({ preventScroll: true });   /* digitar na lista vai para a busca */
+  };
+  botao.addEventListener("click", () => (lista.hidden ? abrir() : fechar()));
+  botao.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); abrir(); } });
+  lista.addEventListener("click", e => { const op = e.target.closest(".escolha-op"); if (op) escolher(+op.dataset.i); });
+  lista.addEventListener("keydown", teclas);
+  if (busca) busca.addEventListener("input", filtrar);
   const api = {
     fechar,
+    posicionar,
+    aberta: () => !lista.hidden,
+    digitando: () => !!busca && document.activeElement === busca,
     definir(v) { valor = v; montar(); },
-    atualizar(ops, v) { opcoes = ops || []; valor = v; montar(); },
+    atualizar(ops2, v) { opcoes = ops2 || []; valor = v; montar(); },
   };
   montar();
   return api;
 }
 document.addEventListener("mousedown", e => { if (escolhaAberta && !(e.target.closest && e.target.closest(".escolha, .escolha-lista"))) escolhaAberta.fechar(); });
-addEventListener("scroll", () => escolhaAberta?.fechar(), { passive: true });
-addEventListener("resize", () => escolhaAberta?.fechar());
+/* digitando na busca (no celular o teclado abre e a tela muda de tamanho): reposiciona em vez de fechar */
+addEventListener("scroll", () => { if (!escolhaAberta) return; if (escolhaAberta.digitando()) escolhaAberta.posicionar(); else escolhaAberta.fechar(); }, { passive: true });
+addEventListener("resize", () => { if (!escolhaAberta) return; if (escolhaAberta.digitando()) escolhaAberta.posicionar(); else escolhaAberta.fechar(); });
 
 /* desenho de pontos da capa (so decoracao, nas cores do ODSS) */
 (function desenharCapa() {
@@ -1677,4 +1831,24 @@ addEventListener("resize", () => escolhaAberta?.fechar());
     if (!(e.target.closest && e.target.closest(".botao-modo"))) { vezes = 0; return; }
     if (++vezes >= TROCAS && !mostrando) { vezes = 0; mostrar(); }
   });
+})();
+
+/* nd: barra finissima de progresso logo abaixo do topo; cresce conforme a pessoa desce a pagina */
+(function () {
+  const topo = document.querySelector(".topo");
+  if (!topo || !raiz.classList.contains("nd")) return;
+  const barra = document.createElement("div");
+  barra.className = "progresso-leitura";
+  barra.setAttribute("aria-hidden", "true");
+  topo.appendChild(barra);
+  let agendado = 0;
+  const medir = () => {
+    agendado = 0;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    barra.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0})`;
+  };
+  const pedir = () => { if (!agendado) agendado = requestAnimationFrame(medir); };
+  addEventListener("scroll", pedir, { passive: true });
+  addEventListener("resize", pedir);
+  medir();
 })();

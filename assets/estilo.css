@@ -2059,3 +2059,245 @@ html::view-transition-new(root) { z-index: 2; }
 [data-modo="escuro"] .lacuna-extra-in strong { color: #fff; background: linear-gradient(transparent 62%, rgba(251, 199, 108, .32) 62%); }
 .lacuna .lacuna-extra-in p { color: var(--texto-3); }
 .lacuna .lacuna-extra-in p:first-child { color: var(--texto); font-size: 14px; }
+
+/* =====================================================================
+   RODADA 12 (classes n1 a n7 no <html>; cada uma liga e desliga)
+   n1 troca de modo um pouco mais lenta (JS)   n2 brilho que desliza (JS)
+   n3 quase sem brilho no escuro               n4 pino branco vazado
+   n5 todos os municipios do RN, busca, abrir para cima (JS)
+   n6 rolagem discreta com "peek"              n7 amarelo mais calmo no escuro
+   ===================================================================== */
+/* lista de escolha: caixa de fora fixa, a rolagem fica por dentro (para a busca nao rolar junto) */
+.escolha-lista { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.escolha-lista[hidden] { display: none; }
+.escolha-rol { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px; outline: none; overscroll-behavior: contain; }
+[data-visual="vidro"] .escolha-lista.abre-cima { transform-origin: bottom center; animation-name: vidroAbrirCima; }
+@keyframes vidroAbrirCima { from { opacity: 0; transform: scale(.92) translateY(6px); } }
+.escolha-sep {
+  margin: 8px 4px 2px;
+  padding: 12px 8px 6px;
+  border-top: 1px solid var(--linha);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+}
+.escolha-sep[hidden], .escolha-op[hidden], .escolha-nada[hidden] { display: none; }
+.escolha-sep.pulsa { animation: pulsarSep .7s ease; }
+@keyframes pulsarSep { 30% { color: var(--coral-texto); } }
+.escolha-nada { margin: 0; padding: 12px 10px; font-size: 14px; color: var(--texto-3); }
+.escolha-busca {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 6px 6px;
+  padding: 0 14px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--trilho);
+  color: var(--texto-3);
+  cursor: text;
+}
+.escolha-lista:not(.abre-cima) .escolha-busca { order: -1; margin: 6px 6px 2px; }
+.escolha-busca svg { width: 18px; height: 18px; flex: none; }
+.escolha-busca input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font: inherit; font-size: 16px; color: var(--texto); outline: none; }
+.escolha-busca input::placeholder { color: var(--texto-3); }
+.escolha-busca:focus-within { box-shadow: inset 0 0 0 2px var(--realce); }
+
+/* n3: no escuro o brilho do mouse quase some */
+html.n3[data-visual="vidro"][data-modo="escuro"] { --vidro-brilho: rgba(255, 255, 255, .025); }
+
+/* n4: pino de localizacao todo branco, com o furo vazado */
+html:not(.n4) .pino-b { display: none; }
+html.n4 .pino-a { display: none; }
+html.n4 .local svg { color: #fff; }
+
+/* n6: sem barra de rolagem nas listas; as bordas somem quando ha mais lista e,
+   ao abrir, a lista "espia" (sobe um pouco e volta) para mostrar que rola */
+html.n6 .escolha-rol { scrollbar-width: none; }
+html.n6 .escolha-rol::-webkit-scrollbar { display: none; }
+html.n6 .escolha-lista.tem-abaixo .escolha-rol { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+html.n6 .escolha-lista.tem-acima .escolha-rol { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32px); mask-image: linear-gradient(to bottom, transparent, #000 32px); }
+html.n6 .escolha-lista.tem-acima.tem-abaixo .escolha-rol { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.escolha-ops.peek-animar { animation: espiarLista 1s cubic-bezier(.45, 0, .2, 1) .35s; }
+@keyframes espiarLista { 0% { transform: none; } 45% { transform: translateY(-38px); } 100% { transform: none; } }
+/* n6: as outras barras de rolagem (pagina, tabelas) ficam finas e discretas, sem as setas */
+html.n6, html.n6 * { scrollbar-width: thin; scrollbar-color: rgba(120, 128, 140, .45) transparent; }
+html.n6[data-modo="escuro"], html.n6[data-modo="escuro"] * { scrollbar-color: rgba(200, 204, 210, .22) transparent; }
+html.n6 .menu, html.n6 .escolha-rol { scrollbar-width: none; }
+
+/* n7: amarelo mais calmo no modo escuro (titulos pequenos, destaques e o anel da capa) */
+html.n7[data-modo="escuro"] { --areia: #D9B36E; }
+html.n7[data-modo="escuro"] .f-anel { opacity: .7; }
+
+/* ---------- rodada 12, segunda leva ---------- */
+/* lista: a linha em destaque nao cresce mais (crescendo, as bordas saiam do alinhamento com a caixa) */
+.escolha-rol .escolha-op:not([aria-disabled]):hover, .escolha-rol .escolha-op.foco:not([aria-disabled]) { transform: none; }
+/* "Municipios ainda sem dados": aviso discreto, menor que o nome das cidades */
+.escolha-sep { margin: 6px 10px 0; padding: 10px 0 4px; font-size: 10px; font-weight: 600; letter-spacing: .08em; opacity: .75; }
+
+/* texto selecionado com o mouse: no escuro, amarelo (mais discreto que o rosa) */
+[data-modo="escuro"] ::selection { background: var(--areia); color: #202124; }
+/* "1 de 5" da historia: laranja nos dois modos (sem rosa) */
+.passo-num { color: #C2410C; }
+[data-modo="escuro"] .passo-num { color: #EDCB7E; }
+
+
+/* n9: as 4 funcoes que mais custam em degraus bem distintos (maior = mais forte) */
+:root { --conc-1: #00407D; --conc-2: #2A6DB5; --conc-3: #74A5DC; --conc-4: #BCD5F0;
+  --conc-t1: #fff; --conc-t2: #fff; --conc-t3: #0B2545; --conc-t4: #0B2545; --conc-t5: #fff; }
+:root[data-modo="escuro"] { --conc-1: #AECBFA; --conc-2: #7AA5EC; --conc-3: #4C78BE; --conc-4: #2F4F7F;
+  --conc-t1: #10213A; --conc-t2: #10213A; --conc-t3: #fff; --conc-t4: #E8EAED; --conc-t5: #E8EAED; }
+.conc-barra span { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.conc-barra em { font-style: normal; font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; }
+html.n9 .conc-barra { height: 22px; gap: 2px; background: transparent; }
+html.n9 .conc-barra span:first-child { border-radius: 6px 0 0 6px; }
+html.n9 .conc-barra span:last-child { border-radius: 0 6px 6px 0; }
+.conc-pos { font-weight: 800; color: var(--texto-3); margin-right: 4px; font-variant-numeric: tabular-nums; }
+
+/* nb: nas linhas das vagas fica so o numero; "sem trabalhador informado" aparece ao passar o
+   mouse na linha (no celular, ao tocar nela). A barra de cima continua com o texto inteiro. */
+.vg-txt { display: inline-block; vertical-align: bottom; white-space: nowrap; }
+html.nb .vg-pista .vg-txt { max-width: 0; overflow: hidden; opacity: 0; transition: max-width .35s ease, opacity .25s ease; }
+html.nb .vg-pista:hover .vg-txt, html.nb .vg-pista:focus .vg-txt, html.nb .vg-pista:focus-within .vg-txt { max-width: 16em; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html.nb .vg-pista .vg-txt { transition: none; } }
+/* nb: em telas estreitas a barra de cima tambem mostra o texto, embaixo do numero e quebrando linha */
+@media (max-width: 960px) {
+  html.nb .vg-total { height: auto; min-height: 44px; }
+  html.nb .vg-total span { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 10px; white-space: normal; }
+  html.nb .vg-total small { display: block; font-size: 11.5px; line-height: 1.2; }
+  html.nb .vg-total b { font-size: 16px; line-height: 1; }
+}
+
+/* nd: barra de progresso da leitura, bem discreta (2 px, cor clara e meio transparente) */
+.progresso-leitura {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, rgba(91, 149, 214, .10), rgba(91, 149, 214, .38));
+  pointer-events: none;
+  will-change: transform;
+}
+[data-modo="escuro"] .progresso-leitura { background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .20)); }
+
+/* =====================================================================
+   RODADA 12: CORES ESCOLHIDAS (dez/2026)
+   Claro: fundo quase branco e azul mais vivo (#2468B4) nos blocos.
+   Escuro: cinza neutro (sem azul), branco e azul claro como cores principais;
+   o fundo e cinza e o que fica na frente (topo, cartoes, listas, paineis) e mais escuro.
+   ===================================================================== */
+/* ---------- claro ---------- */
+html[data-modo="claro"][data-visual][data-tema] {
+  --fundo: #FAFBFC;
+  --linha: #EDF0F3;
+  --trilho: #F2F4F7;
+  --vidro: rgba(255, 255, 255, .74);
+  --vidro-forte: rgba(255, 255, 255, .88);
+  --azul: #2468B4;
+  --azul-claro: #E7F0FA;
+}
+html[data-modo="claro"][data-visual] body::before { opacity: .5; }
+/* capa: azul um pouco mais fundo e anel amarelo mais fraco, para o titulo ler bem */
+html[data-modo="claro"] .capa { background: linear-gradient(160deg, #2468B4 0%, #1B5394 100%); }
+html[data-modo="claro"] .f-anel { opacity: .4; }
+
+/* ---------- escuro ---------- */
+html[data-modo="escuro"][data-visual][data-tema] {
+  --fundo: #1E1E20;
+  --superficie: #111112;
+  --superficie-2: #0D0D0E;
+  --linha: #2A2A2D;
+  --trilho: #232326;
+  --texto: #E8EAED;
+  --texto-2: #BDC1C6;
+  --texto-3: #9AA0A6;
+  --azul: #8AB4F8;
+  --azul-texto: #8AB4F8;
+  --realce: #8AB4F8;
+  --realce-texto: #AECBFA;
+  --cor-foco: #8AB4F8;
+  --azul-claro: #35363A;
+  --bloco: #35363A;
+  --sobre-azul: #111112;
+  --coral: #E3BE6A;              /* no escuro os detalhes sao amarelos, nao laranja */
+  --coral-texto: #EDCB7E;
+  --coral-texto-2: #F1D693;
+  --coral-claro: #3A3B3E;
+  --rosa-claro: #3A3B3E;
+  --rosa: #F06BA8;
+  --grade: #2A2A2D;
+  --linha-eixo: #4A4E52;
+  --cinza: #5F6368;
+  --vidro: rgba(17, 17, 18, .9);
+  --vidro-forte: rgba(13, 13, 14, .94);
+}
+html[data-modo="escuro"][data-tema] :is(.hero, .destaque) { background: #111112; box-shadow: inset 0 0 0 1px #2A2A2D; }
+html[data-modo="escuro"][data-tema] .rodape { background: #111112; }
+html[data-modo="escuro"] .topo { background: #111112; }
+html[data-modo="escuro"] .capa { background: #1E1E20; }
+html[data-modo="escuro"] .mapa { background: #0B0B0C; }
+html[data-modo="escuro"] .leaflet-control-attribution { background: #0B0B0C !important; }
+html[data-modo="escuro"][data-visual] .info-balao { background: rgba(13, 13, 14, .97); }
+html[data-modo="escuro"] .selo-falta { border-color: var(--linha-eixo); }
+html[data-modo="escuro"] .dica { box-shadow: inset 0 4px 0 var(--azul), var(--contorno), var(--sombra-3); }
+html[data-modo="escuro"][data-visual] body::before { opacity: 0; }
+/* titulos em branco; o azul fica para numeros, links e detalhes */
+html[data-modo="escuro"] :is(h1, h2, h3, .mini b, .lacuna h4, .passo-cartao b) { color: #E8EAED; }
+html[data-modo="escuro"][data-tema] .hero h1 .tit-2 { color: #8AB4F8; }
+html[data-modo="escuro"][data-tema] .hero::after { border-color: rgba(255, 255, 255, .03); }
+html[data-modo="escuro"] .capa .capa-titulo { color: #E8EAED; }
+/* destaques grandes em azul (o coral fica so nos dados) */
+html[data-modo="escuro"] .kpi-valor::after, html[data-modo="escuro"] .secao-cab h2::before { background: #8AB4F8; }
+html[data-modo="escuro"][data-visual] .seg span, html[data-modo="escuro"] .seg.feito:has(+ .seg:not(.feito)) span, html[data-modo="escuro"] .seg.feito:last-child span { background: #8AB4F8; box-shadow: none; }
+html[data-modo="escuro"][data-visual] :where(.passo-cartao) { box-shadow: inset 4px 0 0 #8AB4F8, var(--vidro-aro), var(--vidro-sombra) !important; }
+html[data-modo="escuro"][data-visual] :where(.aviso) { box-shadow: inset 4px 0 0 #5F6368, var(--vidro-aro), var(--vidro-sombra) !important; }
+html[data-modo="escuro"][data-tema][data-visual] #lacunas .ico { background: #35363A; color: var(--coral-texto); }
+html[data-modo="escuro"] .lacuna .icone { background: #35363A; color: var(--coral-texto); }
+html[data-modo="escuro"] .barra-ocupacao span { background: #8AB4F8; }
+/* capa: botao principal azul */
+html[data-modo="escuro"] .capa .botao-entrar { background: #8AB4F8; color: #111112; }
+html[data-modo="escuro"] .capa .f-meia { opacity: .35; }
+
+/* =====================================================================
+   RODADA 13 (dez/2026): ajustes do celular. Cada um liga e desliga pela classe no <html>.
+   ===================================================================== */
+/* o1: o (i) no canto do cartao nao fica por cima das abas (as abas deixam o espaco dele) */
+html.o1 .tem-info > .abas { margin-right: 30px; }
+
+/* o2: grupos de botoes no celular em colunas iguais e linhas equilibradas
+   (4 que nao cabem numa linha viram 2 + 2, nunca 3 + 1; todos com a mesma largura, centralizados).
+   O numero de colunas e calculado no painel.js (equilibrarGrupos) e chega aqui em --cols. */
+@media (max-width: 640px) {
+  html.o2 .equilibrado { display: grid !important; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-items: stretch; }
+  html.o2 .equilibrado > :not(.lente) { display: flex; align-items: center; justify-content: center; text-align: center; min-width: 0; }
+  html.o2 .equilibrado.abas button { padding-left: 8px; padding-right: 8px; }
+  html.o2 .equilibrado.trocas { column-gap: 8px; }
+  /* legenda do mapa: duas colunas iguais em vez de 2 + 1 + 1 */
+  html.o2 .legenda-mapa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; align-items: start; }
+  html.o2 .legenda-mapa span { margin: 0; padding: 3px 0; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
+  html.o2 .legenda-mapa span i { flex: none; margin-top: 3px; }
+}
+
+/* o3: graficos de vagas e de ocupacao no celular com mais lugar para a barra
+   (rotulo um pouco menor e numa coluna mais estreita, mais para a esquerda) */
+@media (max-width: 640px) {
+  html.o3 :is(.vg-linhas, .oc-linhas) { grid-template-columns: minmax(82px, 30%) minmax(0, 1fr); column-gap: 8px; }
+  html.o3 :is(.vg-linhas, .oc-linhas) .vg-rot { font-size: 12.5px; line-height: 1.2; overflow-wrap: anywhere; }
+  html.o3 :is(.vg-linhas, .oc-linhas) .vg-seg { width: calc(var(--w) * .98%); }
+  /* o mesmo no "O que fazem" */
+  html.o3 #graf-funcoes .barras-h { grid-template-columns: minmax(82px, 30%) minmax(0, 1fr); column-gap: 8px; }
+  html.o3 #graf-funcoes .barras-h .rot { font-size: 12.5px; line-height: 1.2; overflow-wrap: anywhere; }
+}
+
+/* o5: o texto da fonte em "Como lemos os dados" e informacao de apoio, nao abertura de secao */
+html.o5 #texto-fonte { font-size: 14.5px; line-height: 1.6; color: var(--texto-2); }
+@media (max-width: 640px) { html.o5 #texto-fonte { font-size: 13px; line-height: 1.55; } }
+
+/* 1.0.1: no celular a barra de progresso da leitura sai (o menu e a historia ja mostram onde a pessoa esta) */
+@media (max-width: 640px) { .progresso-leitura { display: none; } }

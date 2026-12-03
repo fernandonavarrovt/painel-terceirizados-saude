@@ -102,7 +102,9 @@ function renderOrcamento(m) {
   /* os pontos usam a pista inteira; o valor fica numa coluna propria, sempre dentro do cartao */
   const pos = v => (3 + (v - base) / (topo - base) * 94).toFixed(2) + "%";
   const real0 = v => "R$ " + num(Math.round(v));
-  const menor = x => x.postos <= 2 ? " vg-menor" : "";   /* cargos com ate 2 postos: recolhidos */
+  /* na: o quadro mostra sempre todas as funcoes (antes recolhia as de ate 2 postos) */
+  const tudoAberto = document.documentElement.classList.contains("na");
+  const menor = x => !tudoAberto && x.postos <= 2 ? " vg-menor" : "";   /* cargos com ate 2 postos: recolhidos */
   document.getElementById("orc-posto").innerHTML = `<div class="orc-faixas" data-dica-area>${faixas.map(x => `
       <div class="rot${menor(x)}">${esc(x.f)}</div>
       <div class="orc-pista${menor(x)}" tabindex="0" data-dica="${esc(dTit(esc(x.f)) + dExtra(x.its.map(r => `${esc(r.regime)}: <b>${reais(r.valor_unitario_mensal_rs)}</b> por mês`).join("<br>")))}">
@@ -110,7 +112,7 @@ function renderOrcamento(m) {
         <span class="p" style="left:${pos(x.min)}"></span>${x.max > x.min ? `<span class="p" style="left:${pos(x.max)}"></span>` : ""}
       </div>
       <div class="orc-faixa-val${menor(x)}">${x.max > x.min ? `${real0(x.min)} a ${num(Math.round(x.max))}` : real0(x.max)}</div>
-    `).join("")}</div>` + botaoExpandir(faixas.filter(x => x.postos <= 2).length) +
+    `).join("")}</div>` + (tudoAberto ? "" : botaoExpandir(faixas.filter(x => x.postos <= 2).length)) +
     /* custo item a item: o detalhamento para quem quer conferir */
     `<details class="tabela-det"><summary>Ver o custo item por item</summary>${tabela([
       { t: "Item", k: "item", num: 1 }, { t: "Função", k: "funcao" }, { t: "Jornada", k: "regime" },
@@ -127,7 +129,10 @@ function renderOrcamento(m) {
   /* as 4 funcoes que mais custam */
   while (k < Math.min(4, ordem.length)) { acc += ordem[k].val; k++; }
   const topo4 = ordem.slice(0, k), restoConc = anualItens - acc;
-  const tons = ["var(--azul)", "#2F6FB0", "#5B95D6", "#8DB8EA", "#B9D3EF"];
+  /* n9: degraus bem separados, do mais forte (maior fatia) ao mais fraco, com o % dentro da barra */
+  const ordemClara = document.documentElement.classList.contains("n9");
+  const tons = ordemClara ? ["var(--conc-1)", "var(--conc-2)", "var(--conc-3)", "var(--conc-4)", "var(--conc-4)"] : ["var(--azul)", "#2F6FB0", "#5B95D6", "#8DB8EA", "#B9D3EF"];
+  const rotSeg = (v, i) => ordemClara && v / anualItens >= .07 ? `<em style="color:var(--conc-t${i + 1})">${pct(v, anualItens, 0)}</em>` : "";
   const areaDe = Object.fromEntries(doMuni("funcao_regime").map(r => [r.funcao, r.area]));
   const porArea = new Map();
   itens.forEach(r => { const a = areaDe[r.funcao] || (typeof AREA_DO_PAINEL !== "undefined" && AREA_DO_PAINEL[r.funcao]) || "Outras"; porArea.set(a, (porArea.get(a) || 0) + r.valor_total_anual_rs); });
@@ -135,9 +140,9 @@ function renderOrcamento(m) {
   document.getElementById("orc-concentra").innerHTML = `
     <p class="conc-frase"><b>${k} funções</b> ficam com <b>${pct(acc, anualItens, 0)}</b> do valor anual dos postos.</p>
     <div class="conc-barra" role="img" aria-label="${esc(topo4.map(l => `${l.rot}: ${pct(l.val, anualItens, 0)}`).join("; "))}; outras: ${pct(restoConc, anualItens, 0)}">
-      ${topo4.map((l, i) => `<span style="width:${(l.val / anualItens * 100).toFixed(2)}%;background:${tons[i] || tons[4]}"></span>`).join("")}<span class="conc-resto" style="width:${(restoConc / anualItens * 100).toFixed(2)}%"></span>
+      ${topo4.map((l, i) => `<span style="width:${(l.val / anualItens * 100).toFixed(2)}%;background:${tons[i] || tons[4]}">${rotSeg(l.val, i)}</span>`).join("")}<span class="conc-resto" style="width:${(restoConc / anualItens * 100).toFixed(2)}%">${ordemClara && restoConc / anualItens >= .07 ? `<em style="color:var(--conc-t5)">${pct(restoConc, anualItens, 0)}</em>` : ""}</span>
     </div>
-    <ul class="conc-leg">${topo4.map((l, i) => `<li><i style="background:${tons[i] || tons[4]}"></i>${esc(l.rot)} <b>${pct(l.val, anualItens, 0)}</b></li>`).join("")}<li><i class="conc-resto"></i>Outras ${ordem.length - k} funções <b>${pct(restoConc, anualItens, 0)}</b></li></ul>
+    <ul class="conc-leg${ordemClara ? " conc-leg-ordem" : ""}">${topo4.map((l, i) => `<li><i style="background:${tons[i] || tons[4]}"></i>${ordemClara ? `<span class="conc-pos">${i + 1}º</span>` : ""}${esc(l.rot)} <b>${pct(l.val, anualItens, 0)}</b></li>`).join("")}<li><i class="conc-resto"></i>Outras ${ordem.length - k} funções <b>${pct(restoConc, anualItens, 0)}</b></li></ul>
     <h4 class="conc-tit">Valor anual por área</h4>
     <div class="conc-areas">${areas.map(([a, v]) => `
       <div class="vg-rot">${esc(a)}</div>
