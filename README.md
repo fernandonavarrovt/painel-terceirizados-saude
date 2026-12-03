@@ -27,7 +27,7 @@ O arquivo `dados/pagamentos.csv` começa só com o cabeçalho (`municipio;mes;va
 
 ## Ao publicar uma nova versão
 
-No `index.html`, troque o número em `?v=1.0.1` (aparece nos arquivos CSS e JS) e o número da versão em "Como citar". Assim quem já visitou o site recebe os arquivos novos.
+No `index.html`, troque o número em `?v=1.0.2` (aparece nos arquivos CSS e JS) e o número da versão em "Como citar". Assim quem já visitou o site recebe os arquivos novos.
 
 ## Capa e escolha do município
 

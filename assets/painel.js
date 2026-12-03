@@ -750,7 +750,7 @@ function montarCitacao() {
   const m = D.municipios?.find(r => r.municipio === muni);
   const hoje = new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }).replace(/ de /g, " ");
   const local = m ? `${m.municipio}/${m.uf}` : "Rio Grande do Norte";
-  el.textContent = `OBSERVATÓRIO DOS DIREITOS SOCIAIS DO SEMIÁRIDO (ODSS). Painel da transparência: terceirizados da saúde, ${local}. Versão ${document.getElementById("versao-painel")?.textContent || "1.0.1"}. Mossoró: UFERSA, 2026. Disponível em: https://painel-terceirizados.netlify.app/. Acesso em: ${hoje}.`;
+  el.textContent = `OBSERVATÓRIO DOS DIREITOS SOCIAIS DO SEMIÁRIDO (ODSS). Painel da transparência: terceirizados da saúde, ${local}. Versão ${document.getElementById("versao-painel")?.textContent || "1.0.2"}. Mossoró: UFERSA, 2026. Disponível em: https://painel-terceirizados.netlify.app/. Acesso em: ${hoje}.`;
 }
 document.getElementById("copiar-citacao")?.addEventListener("click", async () => {
   avisoRapido((await copiarTexto(document.getElementById("citacao").textContent)) ? "Citação copiada" : "Não foi possível copiar");
